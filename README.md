@@ -41,10 +41,10 @@ This is **not Garmin Connect browser sign-in**: GarminIQ email/password credenti
 
 ## Dashboard views
 
-- **Overview:** readiness heuristic, recent-week summaries, recovery correlation, recent sessions, and anomaly alerts.
+- **Overview:** readiness heuristic, recent-week summaries, recovery trends, recent sessions, and anomaly alerts. Readiness appears only when the day has both a sleep score and HRV. Synced readings are not checked for anomalies yet.
 - **Activities:** searchable and type-filtered personal activity list.
 - **Health trends:** select HRV, sleep score, resting heart rate, steps, or body battery and a 7/30/90-day range.
-- **Metric guide:** view public-health ranges, Garmin score limitations, separate longevity-clinician perspective, and recent readings in profile context. Update optional age, height (cm), and weight (kg); BMI is derived and is not stored.
+- **Metric guide:** view public-health ranges, Garmin score limitations, separate longevity-clinician perspective, and recent readings in profile context. Update optional age, height (cm), weight (kg), and time zone (Asia/Dubai by default), which decides the day that workouts and readings belong to; BMI is derived and is not stored.
 - **Calendar:** browse months and inspect daily activity and health details.
 
 Each view is scoped to the signed-in GarminIQ user. Seed rows are available for the optional `demo@garminiq.local` sample account.
@@ -90,5 +90,6 @@ Readiness and anomaly summaries are informational, illustrative signals—not me
 
 - `npm run typecheck`
 - `npm test`
+- `npm run test:db` (needs a migrated PostgreSQL database in `DATABASE_URL`)
 - `npm run build`
 - `npm run db:studio`

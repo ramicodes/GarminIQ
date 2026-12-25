@@ -1,14 +1,16 @@
+import { isValidTimeZone } from "@/lib/dates";
+
 export interface UserProfileInput {
   ageYears: number | null;
   heightCm: number | null;
   weightKg: number | null;
 }
 
-export type ProfileField = keyof UserProfileInput;
+export type ProfileField = keyof UserProfileInput | "timeZone";
 export type ProfileValidationErrors = Partial<Record<ProfileField, string>>;
 
 export type ProfileValidationResult =
-  | { ok: true; value: UserProfileInput }
+  | { ok: true; value: UserProfileInput & { timeZone?: string } }
   | { ok: false; errors: ProfileValidationErrors };
 
 function optionalNumber(value: unknown): number | null | undefined {
@@ -40,6 +42,12 @@ export function validateProfileInput(input: unknown): ProfileValidationResult {
     errors.weightKg = "Enter a weight from 20 to 500 kg, or leave it blank.";
   }
 
+  // An omitted time zone leaves the saved one unchanged.
+  const timeZone = fields.timeZone;
+  if (timeZone !== undefined && !isValidTimeZone(timeZone)) {
+    errors.timeZone = "Choose a valid time zone.";
+  }
+
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
     ok: true,
@@ -47,6 +55,7 @@ export function validateProfileInput(input: unknown): ProfileValidationResult {
       ageYears: ageYears as number | null,
       heightCm: heightCm as number | null,
       weightKg: weightKg as number | null,
+      ...(timeZone === undefined ? {} : { timeZone: timeZone as string }),
     },
   };
 }

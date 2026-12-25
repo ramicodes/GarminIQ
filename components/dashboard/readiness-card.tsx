@@ -1,13 +1,14 @@
 import { Battery, Moon, TrendingUp } from "lucide-react";
 
 interface ReadinessCardProps {
-  score: number;
+  score: number | null;
   hrvMs: number | null;
   sleepScore: number | null;
   bodyBattery: number | null;
 }
 
-function readinessLabel(score: number) {
+function readinessLabel(score: number | null) {
+  if (score === null) return "Not enough data";
   if (score >= 75) return "Ready to go";
   if (score >= 55) return "Take it steady";
   return "Prioritize recovery";
@@ -22,13 +23,15 @@ export function ReadinessCard({ score, hrvMs, sleepScore, bodyBattery }: Readine
           <div className="text-xs font-semibold text-teal">Morning readiness</div>
           <h2 className="mt-2 text-2xl font-semibold tracking-tight">{readinessLabel(score)}</h2>
           <p className="mt-2 max-w-[340px] text-sm leading-6 text-muted">
-            A daily snapshot based on sleep, heart-rate variability, and recovery signals.
+            {score === null
+              ? "Readiness needs last night's sleep score and HRV. Sync Garmin once your watch has uploaded them."
+              : "A daily snapshot based on sleep, heart-rate variability, and recovery signals."}
           </p>
         </div>
         <div className="relative grid size-[104px] shrink-0 place-items-center">
           <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90">
             <circle cx="50" cy="50" r="43" fill="none" stroke="#a7d6d0" strokeWidth="7" />
-            <circle
+            {score !== null && <circle
               cx="50"
               cy="50"
               r="43"
@@ -38,9 +41,9 @@ export function ReadinessCard({ score, hrvMs, sleepScore, bodyBattery }: Readine
               strokeWidth="7"
               strokeDasharray={circumference}
               strokeDashoffset={circumference * (1 - score / 100)}
-            />
+            />}
           </svg>
-          <span className="text-3xl font-semibold tabular-nums text-teal">{score}</span>
+          <span className="text-3xl font-semibold tabular-nums text-teal">{score ?? "—"}</span>
         </div>
       </div>
       <div className="mt-7 grid grid-cols-3 gap-3 border-t border-teal-border pt-5">

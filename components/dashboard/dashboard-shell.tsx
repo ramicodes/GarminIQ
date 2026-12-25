@@ -39,7 +39,7 @@ export function DashboardShell({
       key={label}
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+      className={`flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-2 text-center text-[11px] font-medium leading-tight transition-colors sm:flex-row sm:gap-3 sm:px-3 sm:py-2.5 sm:text-sm lg:text-left ${
         active ? "bg-teal-soft text-teal" : "text-muted hover:bg-canvas hover:text-ink"
       }`}
     >
@@ -98,9 +98,9 @@ export function DashboardShell({
         </div>
       </aside>
       <div className="lg:pl-[250px]">
-        <header className="sticky top-0 z-10 flex h-[68px] items-center justify-between border-b border-line bg-white px-5 md:px-9">
+        <header className="sticky top-0 z-10 flex h-[68px] items-center justify-between border-b border-line bg-white px-3 sm:px-5 md:px-9">
           <div className="hidden text-sm text-muted sm:block">Your health, in context</div>
-          <div className="flex items-center gap-3">
+          <div className="flex w-full items-center justify-end gap-2 sm:w-auto sm:gap-3">
             <GarminSyncButton connected={garminConnected} />
             <a href="/dashboard#anomaly-alerts" aria-label="View anomaly alerts" className="grid size-9 place-items-center rounded-lg border border-line text-muted transition-colors hover:bg-canvas hover:text-teal">
               <Bell size={17} />
@@ -112,12 +112,12 @@ export function DashboardShell({
               <span className="grid size-7 place-items-center rounded-md bg-teal-mid text-xs font-bold text-ink">{initials}</span>
               <span className="hidden max-w-36 truncate text-xs font-semibold sm:block">{userName}</span>
             </span>
-            <button type="button" onClick={() => void signOut({ callbackUrl: "/sign-in" })} className="rounded-lg px-2.5 py-2 text-xs font-medium text-muted hover:bg-canvas hover:text-teal">
+            <button type="button" onClick={() => void signOut({ callbackUrl: "/sign-in" })} className="whitespace-nowrap rounded-lg px-1 py-2 text-xs sm:px-2.5 font-medium text-muted hover:bg-canvas hover:text-teal">
               Sign out
             </button>
           </div>
         </header>
-        <nav aria-label="Main navigation" className="flex gap-1 overflow-x-auto border-b border-line bg-white px-4 py-2 lg:hidden">
+        <nav aria-label="Main navigation" className="grid grid-cols-5 gap-1 border-b border-line bg-white px-2 py-2 sm:flex sm:px-4 lg:hidden">
           {navContent}
         </nav>
         <main className="mx-auto max-w-[1440px] px-5 py-8 md:px-9">{children}</main>

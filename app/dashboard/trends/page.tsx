@@ -1,17 +1,25 @@
 import { getServerSession } from "next-auth";
 import { HealthTrendsExplorer } from "@/components/dashboard/health-trends-explorer";
 import { authOptions } from "@/lib/auth";
+import { addDays, dateFromKey, dateToKey, DEFAULT_TIME_ZONE, formatDateKey, lastDays, localDateKey } from "@/lib/dates";
 import { getPrisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
+const HISTORY_DAYS = 90;
 
 export default async function HealthTrendsPage() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return null;
+  const user = await getPrisma().user.findUnique({
+    where: { id: session.user.id },
+    select: { timeZone: true },
+  });
+  const today = localDateKey(new Date(), user?.timeZone ?? DEFAULT_TIME_ZONE);
   const metrics = await getPrisma().dailyMetric.findMany({
-    where: { userId: session.user.id },
-    orderBy: { date: "asc" },
-    take: 365,
+    where: {
+      userId: session.user.id,
+      date: { gte: dateFromKey(addDays(today, -(HISTORY_DAYS - 1))), lte: dateFromKey(today) },
+    },
     select: {
       date: true,
       hrvMs: true,
@@ -21,10 +29,19 @@ export default async function HealthTrendsPage() {
       bodyBattery: true,
     },
   });
-  const data = metrics.map((metric) => ({
-    ...metric,
-    date: metric.date.toLocaleDateString("en", { month: "short", day: "numeric", timeZone: "UTC" }),
-  }));
+  const byDay = new Map(metrics.map((metric) => [dateToKey(metric.date), metric]));
+  // One entry per calendar day, so ranges count days and gaps stay visible in time.
+  const data = lastDays(today, HISTORY_DAYS).map((day) => {
+    const metric = byDay.get(day);
+    return {
+      date: formatDateKey(day),
+      hrvMs: metric?.hrvMs ?? null,
+      sleepScore: metric?.sleepScore ?? null,
+      restingHeartRateBpm: metric?.restingHeartRateBpm ?? null,
+      steps: metric?.steps ?? null,
+      bodyBattery: metric?.bodyBattery ?? null,
+    };
+  });
 
   return (
     <div>
