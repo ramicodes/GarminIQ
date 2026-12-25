@@ -1,0 +1,166 @@
+"use client";
+
+import { FormEvent, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import {
+  calculateBmi,
+  getAdultBmiCategory,
+  type ProfileField,
+  type UserProfileInput,
+} from "@/lib/profile";
+
+type ProfileDraft = Record<ProfileField, string>;
+type FieldErrors = Partial<Record<ProfileField, string>>;
+
+function toDraft(profile: UserProfileInput): ProfileDraft {
+  return {
+    ageYears: profile.ageYears?.toString() ?? "",
+    heightCm: profile.heightCm?.toString() ?? "",
+    weightKg: profile.weightKg?.toString() ?? "",
+  };
+}
+
+export function ProfileEditor({ profile }: { profile: UserProfileInput }) {
+  const router = useRouter();
+  const [draft, setDraft] = useState<ProfileDraft>(() => toDraft(profile));
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [requestError, setRequestError] = useState("");
+  const [message, setMessage] = useState("");
+  const [pending, setPending] = useState(false);
+
+  const bmi = useMemo(() => {
+    const heightCm = draft.heightCm ? Number(draft.heightCm) : null;
+    const weightKg = draft.weightKg ? Number(draft.weightKg) : null;
+    return calculateBmi(
+      heightCm !== null && Number.isFinite(heightCm) ? heightCm : null,
+      weightKg !== null && Number.isFinite(weightKg) ? weightKg : null,
+    );
+  }, [draft.heightCm, draft.weightKg]);
+  const ageYears = draft.ageYears ? Number(draft.ageYears) : null;
+  const bmiCategory = bmi === null ? null : getAdultBmiCategory(bmi, ageYears);
+
+  function updateField(field: ProfileField, value: string) {
+    setDraft((current) => ({ ...current, [field]: value }));
+    setErrors((current) => ({ ...current, [field]: undefined }));
+    setMessage("");
+    setRequestError("");
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true);
+    setErrors({});
+    setRequestError("");
+    setMessage("");
+    try {
+      const response = await fetch("/api/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(draft),
+      });
+      const result = await response.json() as {
+        saved?: boolean;
+        error?: string;
+        errors?: FieldErrors;
+      };
+      if (!response.ok) {
+        if (result.errors) setErrors(result.errors);
+        else setRequestError(result.error ?? "Profile could not be saved.");
+        return;
+      }
+
+      setMessage("Profile saved. Your metric context has been updated.");
+      router.refresh();
+    } catch {
+      setRequestError("Could not reach GarminIQ. Check your connection and try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const inputClass = "mt-1 h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink outline-none focus:border-teal focus:ring-2 focus:ring-teal/20";
+
+  return (
+    <section className="rounded-xl border border-line bg-white p-5 shadow-card sm:p-6">
+      <h2 className="text-base font-semibold">Your context</h2>
+      <p className="mt-1 text-sm leading-5 text-muted">
+        Add optional profile details. They stay with your GarminIQ account and are not read from Garmin.
+      </p>
+      <form className="mt-4" onSubmit={save} noValidate>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="block text-sm font-medium">
+            Age
+            <span className="mt-1 block text-xs font-normal text-muted">years</span>
+            <input
+              className={inputClass}
+              type="number"
+              name="ageYears"
+              min={13}
+              max={120}
+              step={1}
+              inputMode="numeric"
+              value={draft.ageYears}
+              onChange={(event) => updateField("ageYears", event.target.value)}
+              aria-invalid={Boolean(errors.ageYears)}
+              aria-describedby={errors.ageYears ? "ageYears-error" : undefined}
+            />
+            {errors.ageYears && <span id="ageYears-error" className="mt-1 block text-xs text-danger">{errors.ageYears}</span>}
+          </label>
+          <label className="block text-sm font-medium">
+            Height
+            <span className="mt-1 block text-xs font-normal text-muted">centimeters</span>
+            <input
+              className={inputClass}
+              type="number"
+              name="heightCm"
+              min={80}
+              max={250}
+              step="0.1"
+              inputMode="decimal"
+              value={draft.heightCm}
+              onChange={(event) => updateField("heightCm", event.target.value)}
+              aria-invalid={Boolean(errors.heightCm)}
+              aria-describedby={errors.heightCm ? "heightCm-error" : undefined}
+            />
+            {errors.heightCm && <span id="heightCm-error" className="mt-1 block text-xs text-danger">{errors.heightCm}</span>}
+          </label>
+          <label className="block text-sm font-medium">
+            Weight
+            <span className="mt-1 block text-xs font-normal text-muted">kilograms</span>
+            <input
+              className={inputClass}
+              type="number"
+              name="weightKg"
+              min={20}
+              max={500}
+              step="0.1"
+              inputMode="decimal"
+              value={draft.weightKg}
+              onChange={(event) => updateField("weightKg", event.target.value)}
+              aria-invalid={Boolean(errors.weightKg)}
+              aria-describedby={errors.weightKg ? "weightKg-error" : undefined}
+            />
+            {errors.weightKg && <span id="weightKg-error" className="mt-1 block text-xs text-danger">{errors.weightKg}</span>}
+          </label>
+        </div>
+        {bmi !== null && (
+          <p className="mt-4 rounded-lg bg-canvas px-3 py-2.5 text-sm" aria-live="polite">
+            <span className="font-semibold">Calculated BMI: {bmi.toFixed(1)}</span>
+            <span className="ml-2 text-muted">
+              {bmiCategory ?? "BMI categories for people under 20 require age- and sex-specific percentiles."}
+            </span>
+          </p>
+        )}
+        {message && <p className="mt-3 text-sm text-teal" role="status">{message}</p>}
+        {requestError && <p className="mt-3 text-sm text-danger" role="alert">{requestError}</p>}
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Button type="submit" disabled={pending} aria-busy={pending}>
+            {pending ? "Saving…" : "Save profile"}
+          </Button>
+          <span className="text-xs text-muted">BMI is calculated from height and weight; it is not stored separately.</span>
+        </div>
+      </form>
+    </section>
+  );
+}

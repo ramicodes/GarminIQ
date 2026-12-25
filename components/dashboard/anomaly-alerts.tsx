@@ -1,0 +1,67 @@
+import { AlertCircle, ArrowRight, CheckCircle2 } from "lucide-react";
+import type { AnomalySeverity } from "@prisma/client";
+import { Badge } from "@/components/ui/badge";
+
+export interface AnomalyItem {
+  id: string;
+  title: string;
+  detail: string;
+  severity: AnomalySeverity;
+  date: Date;
+}
+
+const severityStyles: Record<AnomalySeverity, string> = {
+  LOW: "bg-info-soft text-info",
+  MEDIUM: "bg-warning-soft text-warning",
+  HIGH: "bg-danger-soft text-danger",
+};
+
+export function AnomalyAlerts({ alerts }: { alerts: AnomalyItem[] }) {
+  return (
+    <section id="anomaly-alerts" className="rounded-xl border border-line bg-white p-5 shadow-card sm:p-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="text-xs font-medium text-muted">KEEP AN EYE ON</div>
+          <h2 className="mt-2 text-lg font-semibold tracking-tight">Anomaly alerts</h2>
+        </div>
+        <span className="rounded-full bg-canvas px-2.5 py-1 text-[11px] font-medium text-muted">{alerts.length} recent</span>
+      </div>
+      <div className="mt-4 space-y-3">
+        {alerts.length ? alerts.map((alert) => (
+          <article key={alert.id} className="rounded-lg border border-line p-3.5">
+            <div className="flex items-start gap-3">
+              <AlertCircle size={17} className={`mt-0.5 shrink-0 ${
+                alert.severity === "HIGH" ? "text-danger" : alert.severity === "LOW" ? "text-info" : "text-warning"
+              }`} />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-xs font-semibold">{alert.title}</h3>
+                  <Badge variant="outline" className={`border-transparent px-2 py-0.5 text-[9px] uppercase ${severityStyles[alert.severity]}`}>
+                    {alert.severity.toLowerCase()}
+                  </Badge>
+                </div>
+                <p className="mt-1.5 text-[11px] leading-5 text-muted">{alert.detail}</p>
+                <time className="mt-2 block text-[10px] text-muted">
+                  {alert.date.toLocaleDateString("en", { month: "short", day: "numeric" })}
+                </time>
+              </div>
+            </div>
+          </article>
+        )) : (
+          <div className="grid min-h-44 place-items-center rounded-lg bg-teal-soft px-5 text-center">
+            <div>
+              <CheckCircle2 size={22} className="mx-auto text-teal" />
+              <p className="mt-3 text-sm font-medium">All clear</p>
+              <p className="mt-1 text-xs text-muted">No recent patterns need your attention.</p>
+            </div>
+          </div>
+        )}
+      </div>
+      {alerts.length > 0 && (
+        <button className="mt-4 flex items-center gap-1.5 text-xs font-semibold text-teal hover:underline">
+          Review all alerts <ArrowRight size={14} />
+        </button>
+      )}
+    </section>
+  );
+}
