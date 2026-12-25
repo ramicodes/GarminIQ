@@ -1,10 +1,9 @@
-import type { Prisma } from "@prisma/client";
-import { addDays, dateFromKey, DEFAULT_TIME_ZONE, localDateKey } from "@/lib/dates";
-import { decryptGarminToken } from "@/lib/garmin/token-crypto";
-import { getPrisma } from "@/lib/prisma";
+import { DEFAULT_TIME_ZONE, localDateKey } from "@/lib/dates";
 
 const GARMIN_API_BASE_URL = "https://personal.connectapi.garmin.com";
 const REQUEST_TIMEOUT_MS = 20_000;
+const ACTIVITY_PAGE_SIZE = 20;
+const MAX_ACTIVITY_PAGES = 25;
 
 type JsonRecord = Record<string, unknown>;
 type MetricKey =
@@ -19,13 +18,8 @@ type MetricKey =
   | "spo2Avg";
 type MetricPatch = Partial<Record<MetricKey, number>>;
 
-export type GarminSyncEndpoint = "daily summaries" | "sleep" | "HRV" | "activities";
-
-export interface GarminSyncResult {
-  metricsProcessed: number;
-  activitiesProcessed: number;
-  warnings: GarminSyncEndpoint[];
-}
+export const SYNC_ENDPOINTS = ["daily summaries", "sleep", "HRV", "activities"] as const;
+export type GarminSyncEndpoint = (typeof SYNC_ENDPOINTS)[number];
 
 export class GarminSyncError extends Error {
   constructor(
@@ -255,6 +249,17 @@ async function getGarminJson(
   }
 }
 
+async function getAllActivities(loadPage: (offset: number) => Promise<unknown>): Promise<unknown[]> {
+  const activities: unknown[] = [];
+  for (let page = 0; page < MAX_ACTIVITY_PAGES; page += 1) {
+    const rows = requireArray(await loadPage(page * ACTIVITY_PAGE_SIZE), "activities");
+    activities.push(...rows);
+    if (rows.length < ACTIVITY_PAGE_SIZE) return activities;
+  }
+  // Reporting a failure is safer than silently keeping only part of the list.
+  throw new GarminSyncError("Garmin returned more activities than expected.");
+}
+
 export async function fetchGarminSyncResponses(
   accessToken: string,
   startDate: string,
@@ -263,16 +268,22 @@ export async function fetchGarminSyncResponses(
 ) {
   const encodedStart = encodeURIComponent(startDate);
   const encodedEnd = encodeURIComponent(endDate);
-  const requests: Array<{ name: GarminSyncEndpoint; path: string }> = [
-    { name: "daily summaries", path: `/usersummary-service/v2/dailysummaries?startDate=${encodedStart}&endDate=${encodedEnd}` },
-    { name: "sleep", path: `/sleep-service/sleep/dailySleepSummariesByDate?startDate=${encodedStart}&endDate=${encodedEnd}` },
-    { name: "HRV", path: `/hrv-service/hrv/daily/${encodedStart}/${encodedEnd}` },
-    { name: "activities", path: `/activitylist-service/activities/search/activities?start=0&limit=20&startDate=${encodedStart}&endDate=${encodedEnd}` },
+  const load = (path: string) => getGarminJson(path, accessToken, fetcher);
+  const requests: Array<{ name: GarminSyncEndpoint; load: () => Promise<unknown> }> = [
+    { name: "daily summaries", load: () => load(`/usersummary-service/v2/dailysummaries?startDate=${encodedStart}&endDate=${encodedEnd}`) },
+    { name: "sleep", load: () => load(`/sleep-service/sleep/dailySleepSummariesByDate?startDate=${encodedStart}&endDate=${encodedEnd}`) },
+    { name: "HRV", load: () => load(`/hrv-service/hrv/daily/${encodedStart}/${encodedEnd}`) },
+    {
+      name: "activities",
+      load: () => getAllActivities((offset) => load(
+        `/activitylist-service/activities/search/activities?start=${offset}&limit=${ACTIVITY_PAGE_SIZE}&startDate=${encodedStart}&endDate=${encodedEnd}`,
+      )),
+    },
   ];
   const responses = await Promise.all(
-    requests.map(async ({ name, path }) => {
+    requests.map(async ({ name, load: request }) => {
       try {
-        return { name, value: await getGarminJson(path, accessToken, fetcher) } as const;
+        return { name, value: await request() } as const;
       } catch (error) {
         return { name, error: error instanceof GarminSyncError ? error : new GarminSyncError("Garmin sync failed.") } as const;
       }
@@ -294,88 +305,6 @@ export async function fetchGarminSyncResponses(
     hrvSummaries: payload("HRV", { hrvSummaries: [] }),
     activities: payload("activities", []),
     warnings,
-  };
-}
-
-/** The seven calendar days ending today where the user lives. */
-export function getSyncWindow(now: Date, timeZone: string) {
-  const endDate = localDateKey(now, timeZone);
-  return { startDate: addDays(endDate, -6), endDate };
-}
-
-export async function syncRecentGarminData(userId: string): Promise<GarminSyncResult> {
-  const database = getPrisma();
-  const connection = await database.garminConnection.findUnique({
-    where: { userId },
-    select: { accessTokenEncrypted: true, accessTokenExpiresAt: true, user: { select: { timeZone: true } } },
-  });
-  if (!connection) {
-    throw new GarminSyncError("Connect Garmin in Settings before syncing.", 409);
-  }
-  if (connection.accessTokenExpiresAt && connection.accessTokenExpiresAt.getTime() <= Date.now()) {
-    throw new GarminSyncError("Your Garmin access token has expired. Reconnect in Settings before syncing.", 409);
-  }
-  if (!process.env.GARMIN_TOKEN_ENCRYPTION_KEY) {
-    throw new GarminSyncError("Garmin token encryption is not configured on this server.", 503);
-  }
-
-  let accessToken: string;
-  try {
-    accessToken = decryptGarminToken(connection.accessTokenEncrypted);
-  } catch {
-    throw new GarminSyncError("The stored Garmin connection could not be decrypted. Reconnect in Settings.", 409);
-  }
-
-  const { timeZone } = connection.user;
-  const { startDate, endDate } = getSyncWindow(new Date(), timeZone);
-  const fetched = await fetchGarminSyncResponses(accessToken, startDate, endDate);
-  const mapped = mapGarminSyncResponses(
-    fetched.dailySummaries,
-    fetched.sleepSummaries,
-    fetched.hrvSummaries,
-    fetched.activities,
-    startDate,
-    endDate,
-    timeZone,
-  );
-
-  const metricWrites = mapped.metrics.map(({ date, values }) => {
-    const metricDate = dateFromKey(date);
-    const create: Prisma.DailyMetricUncheckedCreateInput = {
-      userId,
-      date: metricDate,
-      ...values,
-    };
-    return database.dailyMetric.upsert({
-      where: { userId_date: { userId, date: metricDate } },
-      create,
-      update: values,
-    });
-  });
-  const activityWrites = mapped.activities.map((activity) => {
-    const update: Prisma.ActivityUncheckedUpdateInput = {
-      activityType: activity.activityType,
-      startedAt: activity.startedAt,
-      durationSeconds: activity.durationSeconds,
-      ...(activity.distanceMeters === null ? {} : { distanceMeters: activity.distanceMeters }),
-      ...(activity.calories === null ? {} : { calories: activity.calories }),
-      ...(activity.averageHeartRateBpm === null ? {} : { averageHeartRateBpm: activity.averageHeartRateBpm }),
-      ...(activity.maxHeartRateBpm === null ? {} : { maxHeartRateBpm: activity.maxHeartRateBpm }),
-      ...(activity.aerobicTrainingEffect === null ? {} : { aerobicTrainingEffect: activity.aerobicTrainingEffect }),
-      ...(activity.elevationGainMeters === null ? {} : { elevationGainMeters: activity.elevationGainMeters }),
-    };
-    return database.activity.upsert({
-      where: { userId_garminActivityId: { userId, garminActivityId: activity.garminActivityId } },
-      create: { userId, ...activity },
-      update,
-    });
-  });
-
-  const writes = [...metricWrites, ...activityWrites];
-  if (writes.length) await database.$transaction(writes);
-  return {
-    metricsProcessed: mapped.metrics.length,
-    activitiesProcessed: mapped.activities.length,
-    warnings: fetched.warnings,
+    rateLimited: responses.some((response) => "error" in response && response.error?.status === 429),
   };
 }

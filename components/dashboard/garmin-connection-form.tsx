@@ -1,22 +1,22 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { useRouter } from "next/navigation";
 import { CheckCircle2, Eye, EyeOff, Watch } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { KEY_VALIDITY_DAYS } from "@/lib/garmin/status";
 
 export function GarminConnectionForm({
   connected,
-  expiresAt,
 }: {
   connected: boolean;
-  expiresAt: string | null;
 }) {
+  const router = useRouter();
   const [isConnected, setIsConnected] = useState(connected);
   const [showKey, setShowKey] = useState(false);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [tokenExpiry, setTokenExpiry] = useState(expiresAt);
 
   async function connect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -24,22 +24,24 @@ export function GarminConnectionForm({
     setError("");
     setMessage("");
     const form = event.currentTarget;
-    const apiKey = String(new FormData(form).get("apiKey") ?? "");
+    const fields = new FormData(form);
+    const apiKey = String(fields.get("apiKey") ?? "");
+    const validityDays = Number(fields.get("validityDays"));
     try {
       const response = await fetch("/api/garmin/connect", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ apiKey }),
+        body: JSON.stringify({ apiKey, validityDays }),
       });
-      const result = await response.json() as { connected?: boolean; error?: string; accessTokenExpiresAt?: string | null };
+      const result = await response.json() as { connected?: boolean; error?: string };
       if (!response.ok) {
         setError(result.error ?? "Could not connect Garmin.");
         return;
       }
       form.reset();
       setIsConnected(Boolean(result.connected));
-      setTokenExpiry(result.accessTokenExpiresAt ?? null);
-      setMessage("Garmin Personal API is connected. Your API key was not retained.");
+      setMessage("Garmin is connected. Use Sync data above for your first sync; daily sync follows.");
+      router.refresh();
     } catch {
       setError("Could not reach the server. Check your connection and try again.");
     } finally {
@@ -59,8 +61,8 @@ export function GarminConnectionForm({
         return;
       }
       setIsConnected(false);
-      setTokenExpiry(null);
-      setMessage("Garmin access token removed.");
+      setMessage("Garmin disconnected. The stored key and access token were deleted; imported data was kept.");
+      router.refresh();
     } catch {
       setError("Could not reach the server. Try again.");
     } finally {
@@ -84,9 +86,6 @@ export function GarminConnectionForm({
       }`}>
         {isConnected ? <CheckCircle2 size={16} /> : <Watch size={16} />}
         <span className="font-medium">{isConnected ? "Connected" : "Not connected"}</span>
-        {isConnected && tokenExpiry && (
-          <span className="ml-auto text-xs">Token expires {new Date(tokenExpiry).toLocaleDateString()}</span>
-        )}
       </div>
 
       <form className="mt-5" onSubmit={connect}>
@@ -107,8 +106,20 @@ export function GarminConnectionForm({
             </button>
           </span>
         </label>
+        <label className="mt-4 block text-sm font-medium">
+          Key valid for
+          <select
+            name="validityDays"
+            required
+            defaultValue=""
+            className="mt-1.5 h-10 w-full rounded-lg border border-line bg-white px-3 text-sm outline-none focus:border-teal focus:ring-2 focus:ring-teal/20"
+          >
+            <option value="" disabled>Choose the expiration you picked in Garmin</option>
+            {KEY_VALIDITY_DAYS.map((days) => <option key={days} value={days}>{days === 365 ? "1 year" : `${days} days`}</option>)}
+          </select>
+        </label>
         <p className="mt-2 text-xs leading-5 text-muted">
-          The key is sent to Garmin to exchange for an access token; GarminIQ does not store the key. The returned token is encrypted at rest.
+          GarminIQ stores the key encrypted so it can sync daily, and sends it only to Garmin. Disconnecting deletes it here; you can also revoke it in Garmin Connect at any time.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button type="submit" disabled={pending}>{pending ? "Connecting…" : isConnected ? "Replace API key" : "Connect Garmin"}</Button>
@@ -119,7 +130,7 @@ export function GarminConnectionForm({
       {message && <p role="status" className="mt-4 rounded-lg bg-teal-soft px-3 py-2 text-sm text-teal">{message}</p>}
       {error && <p role="alert" className="mt-4 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
       <div className="mt-5 border-t border-line pt-4 text-xs leading-5 text-muted">
-        <p>To create a key, open Garmin Connect account settings and enable Personal API access. Availability may depend on Garmin account/program access.</p>
+        <p>To create a key, open the Personal API Key page in Garmin Connect account settings. Garmin shows the key only once.</p>
         <a href="https://developer.garmin.com/gc-developer-program/" target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-teal hover:underline">
           Garmin Developer Program documentation
         </a>

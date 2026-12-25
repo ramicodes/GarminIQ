@@ -35,7 +35,7 @@ export function GarminSyncButton({ connected }: { connected: boolean }) {
       if (result.warnings?.length) {
         setMessage(`Partial sync: ${metrics} daily records and ${activities} activities imported. Some Garmin data sources were unavailable.`);
       } else if (metrics === 0 && activities === 0) {
-        setMessage("Garmin returned no records for the last 7 days. No values were filled in.");
+        setMessage("Garmin returned no recent records. No values were filled in.");
       } else {
         setMessage(`Sync complete: ${metrics} daily records and ${activities} activities imported.`);
       }

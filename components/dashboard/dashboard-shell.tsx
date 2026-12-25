@@ -26,10 +26,12 @@ export function DashboardShell({
   children,
   userName,
   garminConnected,
+  garminNotice,
 }: {
   children: React.ReactNode;
   userName: string;
   garminConnected: boolean;
+  garminNotice: string | null;
 }) {
   const pathname = usePathname();
   const navContent = navigation.map(({ label, href, icon: Icon }) => {
@@ -120,6 +122,11 @@ export function DashboardShell({
         <nav aria-label="Main navigation" className="grid grid-cols-5 gap-1 border-b border-line bg-white px-2 py-2 sm:flex sm:px-4 lg:hidden">
           {navContent}
         </nav>
+        {garminNotice && (
+          <div role="status" className="border-b border-line bg-warning-soft px-5 py-3 text-sm text-warning md:px-9">
+            {garminNotice} <a href="/dashboard/settings" className="font-semibold underline">Open Settings</a>
+          </div>
+        )}
         <main className="mx-auto max-w-[1440px] px-5 py-8 md:px-9">{children}</main>
       </div>
     </div>
