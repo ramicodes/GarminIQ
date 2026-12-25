@@ -1,18 +1,18 @@
 # GarminIQ
 
-Personal health and fitness analytics dashboard. Includes a PostgreSQL/Prisma model, reproducible correlated demo data, private email/password sign-in, a Garmin Personal API connection, an authenticated webhook adapter, and responsive overview, activities, health trends, and calendar views.
+Personal health and fitness analytics dashboard. Includes a PostgreSQL/Prisma model, reproducible correlated demo data, private email/password sign-in, a Garmin Personal API connection, scheduled daily sync, and responsive overview, activities, health trends, and calendar views.
 
 ## Requirements
 
 - Node.js 26.x (Vercel runtime is pinned to its supported 26.x line)
 - PostgreSQL
-- Garmin Connect Developer Program Personal API credentials and partner documentation for your account
+- A Garmin Personal API key
 
 ## Getting started
 
 1. Copy `.env.example` to `.env` and set `DATABASE_URL`.
 2. Set `NEXTAUTH_SECRET` to a random secret and keep it outside source control. For local development, set `NEXTAUTH_URL=http://localhost:3000`.
-3. Set `GARMIN_TOKEN_ENCRYPTION_KEY` to a base64-encoded, randomly generated 32-byte key. Keep it outside source control and back it up separately; losing it makes stored access tokens unrecoverable.
+3. Set `GARMIN_TOKEN_ENCRYPTION_KEY` to a base64-encoded, randomly generated 32-byte key. Keep it outside source control and back it up separately; losing it means adding your Garmin API key again.
 4. Install packages, generate the Prisma client, create the database schema, and load demo data:
 
    ```sh
@@ -33,11 +33,16 @@ To try the seeded sample profile, set `DEMO_USER_PASSWORD` to a unique password 
 
 ## Garmin Personal API connection
 
-Sign in to GarminIQ, open **Settings → Connect Garmin**, and paste a Personal API key generated from Garmin Connect account settings. The app sends it server-to-server to Garmin's Personal API token endpoint using `Authorization: ApiKey …`, stores only the returned access token encrypted with AES-256-GCM, and does not retain the API key. The key exchange follows Garmin's [GC Developer Program](https://developer.garmin.com/gc-developer-program/) Personal API flow. Personal API access/key creation may depend on Garmin account availability or program eligibility.
+Create a key on the Personal API Key page in Garmin Connect account settings. Garmin shows it once and lets you choose 30, 90, 180 or 365 days of validity. Then open **Settings** in GarminIQ, paste the key and select the same validity.
 
-Use **Sync data** in the dashboard header to import a bounded seven-day window of daily summaries, sleep, HRV, and up to 20 recent activities. Sync makes read-only Garmin requests, scopes every write to the signed-in GarminIQ user, and upserts by Garmin activity ID/day so it can safely be run again. Missing provider values remain missing rather than being replaced with zero. A partial response is reported as partial; if Garmin returns no records, the app leaves the database unchanged and says so. Expired or rejected tokens require reconnecting in Settings; the app does not silently reauthenticate or retry failed provider requests.
+- **Storage:** Garmin access tokens last 24 hours and cannot be refreshed, so GarminIQ stores the API key encrypted with AES-256-GCM and exchanges it for a new token when needed. The key is sent only to Garmin and never logged. Disconnecting deletes the key and token but keeps imported data. You can also revoke the key in Garmin Connect.
+- **Daily sync:** `vercel.json` schedules `/api/cron/garmin-sync` at 05:00 UTC (09:00 in Dubai). It needs `CRON_SECRET`. On another host, send a daily `GET` with `Authorization: Bearer <CRON_SECRET>`.
+- **Recent days:** each sync re-reads the last seven days, and reaches back to the last synced day after an absence (up to a year). **Sync data** runs the same sync on demand.
+- **History:** **Import past year** in Settings imports 365 days in ranges of up to 28 days, saving progress after each. Daily sync continues an unfinished import.
+- **Gaps:** if Garmin fails to return one data source, the affected days are recorded, shown in Settings and retried up to five times. Missing values stay missing rather than becoming zero.
+- **Warnings:** the dashboard shows a notice when a sync fails, the key is within seven days of expiring, or nothing has synced for two days.
 
-This is **not Garmin Connect browser sign-in**: GarminIQ email/password credentials authenticate you to this app, while the Garmin-issued key authorizes API access. Garmin program approval and provider-issued access are required before using protected Garmin API data or production push/webhook features. No API key, Garmin password, or token is included in source or logs.
+To check the requests against your own account without a database, run `GARMIN_API_KEY=... npm run garmin:check`. It prints field names and counts, never readings or credentials.
 
 ## Dashboard views
 
@@ -51,22 +56,6 @@ Each view is scoped to the signed-in GarminIQ user. Seed rows are available for 
 
 The Metric guide links current CDC sleep/activity/BMI guidance, MedlinePlus resting-heart-rate reference information, Garmin's Body Battery description, an AASM/Sleep Research Society adult sleep consensus statement, the FDA's pulse-oximeter limitations, and Peter Attia's *Outlive* page as a clearly separated clinician's longevity perspective. It does not infer a universal HRV target or turn Garmin scores into diagnoses or lifespan predictions.
 
-## Garmin integration boundary
-
-`lib/garmin/personal-api.ts` implements the documented Garmin Personal API key-to-access-token exchange. The legacy RFC 5849 OAuth 1.0a signer in `lib/garmin/oauth.ts` is not used for this Personal API connection.
-
-`POST /api/garmin/webhook` currently implements this **application adapter envelope**, not a claim about Garmin's wire format:
-
-```json
-{ "type": "ping" }
-```
-
-```json
-{ "type": "push", "eventId": "stable-event-id", "payload": { "providerPayload": "..." } }
-```
-
-The endpoint requires `Authorization: Bearer <GARMIN_WEBHOOK_BEARER_TOKEN>`, accepts JSON bodies up to 1 MiB, answers pings without persistence, and stores push payloads idempotently by `eventId`. Confirm Garmin's actual notification envelope and delivery-authentication mechanism in your issued partner docs; adapt the boundary before registering production callbacks if they differ. Raw push payloads are retained for integration work and are not yet mapped into biometric records.
-
 ## Production deployment (Vercel + managed PostgreSQL)
 
 - `vercel.json` explicitly selects Next.js and `package.json` pins Vercel builds/functions to its supported Node.js 26.x line, matching the linked project's current setting. Configure `DATABASE_URL` with the managed PostgreSQL provider's serverless-compatible pooled connection string for application traffic; follow that provider's guidance for connection limits and TLS.
@@ -78,9 +67,9 @@ The endpoint requires `Authorization: Bearer <GARMIN_WEBHOOK_BEARER_TOKEN>`, acc
 - Sign-in, public registration, and owner setup use shared PostgreSQL fixed-window counters (15 minutes): login is limited to 10 attempts per email and 60 per client IP; registration to 3 per email and 10 per IP; owner setup to 3 per email and 5 per IP. Keys are HMAC-SHA-256 digests using `NEXTAUTH_SECRET`; raw email addresses and IPs are not stored in the limiter table. The counter write is an atomic PostgreSQL upsert, not process memory, so Vercel instances/regions share limits. Counters are opportunistically pruned after expiry. This limiter fails closed if PostgreSQL or `NEXTAUTH_SECRET` is unavailable. Vercel overwrites `X-Forwarded-For` with the public client address; deployments behind another proxy must preserve a trusted proxy chain. A Vercel Firewall rule on `/api/auth/*` can add upstream protection, but its counters are per-region and are supplementary.
 - Before enabling public sign-up, add email verification/account recovery and publish a privacy notice plus user data export/deletion process. The current app does not provide these controls.
 - Provision encrypted backups and point-in-time recovery with an explicit retention policy, restrict database and Vercel project access, and verify restore procedures. Health records are user-scoped in queries; the database provider remains responsible for storage encryption and backup security.
-- `GARMIN_WEBHOOK_BEARER_TOKEN` is optional and should be configured only after confirming Garmin's actual webhook authentication and event format in your partner documentation. The current endpoint accepts an app-specific envelope, not a verified Garmin production callback.
+- Set `CRON_SECRET` to at least 16 random letters and numbers for daily sync. Vercel applies changes to it on the next deployment.
 
-Required production variables: `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `GARMIN_TOKEN_ENCRYPTION_KEY`. `OWNER_BOOTSTRAP_TOKEN` is temporarily required for initial private owner setup; remove it afterward. `ALLOW_PUBLIC_REGISTRATION` is an explicit opt-in; `GARMIN_WEBHOOK_BEARER_TOKEN` is optional and not needed for read-only API sync. Do not set local demo credentials in production.
+Required production variables: `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `GARMIN_TOKEN_ENCRYPTION_KEY`. `OWNER_BOOTSTRAP_TOKEN` is temporarily required for initial private owner setup; remove it afterward. `ALLOW_PUBLIC_REGISTRATION` is an explicit opt-in; `CRON_SECRET` is required for daily sync. Do not set local demo credentials in production.
 
 Apply the additive auth-security migration before deploying code that uses it. Its PostgreSQL counter uses `INSERT ... ON CONFLICT DO UPDATE`; PostgreSQL documents this as an atomic insert-or-update outcome under concurrency ([PostgreSQL](https://www.postgresql.org/docs/16/sql-insert.html)). Vercel's request-header documentation confirms that it overwrites `X-Forwarded-For` to prevent client IP spoofing ([Vercel](https://vercel.com/docs/headers/request-headers)); Node runtime and framework selection are pinned in the project configuration ([Vercel runtime versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions), [vercel.json](https://vercel.com/docs/project-configuration/vercel-json)).
 

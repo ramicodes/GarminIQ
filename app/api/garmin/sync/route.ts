@@ -1,9 +1,12 @@
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
-import { GarminSyncError, syncRecentGarminData } from "@/lib/garmin/sync";
+import { syncRecentGarminData } from "@/lib/garmin/runner";
+import { GarminSyncError } from "@/lib/garmin/sync";
+import { getPrisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
+export const maxDuration = 300;
 
 export async function POST() {
   const session = await getServerSession(authOptions);
@@ -15,7 +18,7 @@ export async function POST() {
   }
 
   try {
-    const result = await syncRecentGarminData(session.user.id);
+    const result = await syncRecentGarminData(getPrisma(), session.user.id);
     return NextResponse.json(result);
   } catch (error) {
     if (error instanceof GarminSyncError) {

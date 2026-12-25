@@ -1,6 +1,9 @@
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
+import { localDateKey } from "@/lib/dates";
+import { initialSyncState } from "@/lib/garmin/runner";
+import { KEY_VALIDITY_DAYS } from "@/lib/garmin/status";
 import { encryptGarminToken } from "@/lib/garmin/token-crypto";
 import {
   exchangeGarminPersonalApiKey,
@@ -37,31 +40,40 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Enter a valid Garmin API key." }, { status: 400 });
   }
 
+  const validityDays = "validityDays" in body ? KEY_VALIDITY_DAYS.find((days) => days === body.validityDays) : undefined;
+  if (!validityDays) {
+    return NextResponse.json({ error: "Choose how long the key is valid." }, { status: 400 });
+  }
+
   try {
     const token = await exchangeGarminPersonalApiKey(body.apiKey);
-    await getPrisma().garminConnection.upsert({
+    const database = getPrisma();
+    const user = await database.user.findUniqueOrThrow({
+      where: { id: session.user.id },
+      select: { timeZone: true, garminConnection: { select: { historyStart: true } } },
+    });
+    const credentials = {
+      accessTokenEncrypted: encryptGarminToken(token.accessToken),
+      accessTokenExpiresAt: token.expiresAt,
+      apiKeyEncrypted: encryptGarminToken(body.apiKey.trim()),
+      apiKeyExpiresAt: new Date(Date.now() + validityDays * 86_400_000),
+      connectedAt: new Date(),
+      lastSyncError: null,
+    };
+    const initialState = initialSyncState(localDateKey(new Date(), user.timeZone));
+    await database.garminConnection.upsert({
       where: { userId: session.user.id },
-      update: {
-        accessTokenEncrypted: encryptGarminToken(token.accessToken),
-        accessTokenExpiresAt: token.expiresAt,
-        connectedAt: new Date(),
-      },
-      create: {
-        userId: session.user.id,
-        accessTokenEncrypted: encryptGarminToken(token.accessToken),
-        accessTokenExpiresAt: token.expiresAt,
-      },
+      // Replacing a key keeps import progress.
+      update: { ...credentials, ...(user.garminConnection?.historyStart ? {} : initialState) },
+      create: { userId: session.user.id, ...credentials, ...initialState },
     });
-    return NextResponse.json({
-      connected: true,
-      accessTokenExpiresAt: token.expiresAt?.toISOString() ?? null,
-    });
+    return NextResponse.json({ connected: true });
   } catch (error) {
     if (error instanceof GarminPersonalApiError) {
       return NextResponse.json({ error: error.message }, { status: error.status ?? 502 });
     }
-    console.error("Garmin connection could not be saved.", error);
-    return NextResponse.json({ error: "Garmin connected, but the access token could not be saved." }, { status: 500 });
+    console.error("Garmin connection could not be saved.", error instanceof Error ? error.name : "UnknownError");
+    return NextResponse.json({ error: "Garmin accepted the key, but the connection could not be saved." }, { status: 500 });
   }
 }
 
@@ -74,6 +86,11 @@ export async function DELETE() {
     return NextResponse.json({ error: "Database is not configured." }, { status: 503 });
   }
 
-  await getPrisma().garminConnection.deleteMany({ where: { userId: session.user.id } });
+  const where = { userId: session.user.id };
+  const database = getPrisma();
+  await database.$transaction([
+    database.garminConnection.deleteMany({ where }),
+    database.garminSyncGap.deleteMany({ where }),
+  ]);
   return NextResponse.json({ connected: false });
 }
