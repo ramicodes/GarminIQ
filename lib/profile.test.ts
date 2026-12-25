@@ -61,3 +61,12 @@ test("selects public sleep guidance by age and leaves missing age generic", () =
   assert.equal(getSleepRecommendation(63), "7–9 hours for ages 61–64");
   assert.equal(getSleepRecommendation(70), "7–8 hours for ages 65 and older");
 });
+
+test("validates a supplied time zone and leaves an omitted one unchanged", () => {
+  const result = validateProfileInput({ timeZone: "Europe/London" });
+  assert.equal(result.ok && result.value.timeZone, "Europe/London");
+  const omitted = validateProfileInput({});
+  assert.equal(omitted.ok && "timeZone" in omitted.value, false);
+  const invalid = validateProfileInput({ timeZone: "Mars/Olympus" });
+  assert.ok(!invalid.ok && invalid.errors.timeZone);
+});

@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 
 export interface CorrelationPoint {
   date: string;
+  recorded: boolean;
   hrvMs: number | null;
   sleepScore: number | null;
   restingHeartRateBpm: number | null;
@@ -30,7 +31,9 @@ const ranges = [
 
 export function CorrelationExplorer({ data }: { data: CorrelationPoint[] }) {
   const [range, setRange] = useState(30);
+  // The series has one entry per calendar day, so slicing selects days rather than records.
   const chartData = useMemo(() => data.slice(-range), [data, range]);
+  const recordedDays = chartData.filter((point) => point.recorded).length;
 
   return (
     <section className="rounded-xl border border-line bg-white p-5 shadow-card sm:p-6">
@@ -59,10 +62,10 @@ export function CorrelationExplorer({ data }: { data: CorrelationPoint[] }) {
           ))}
         </div>
       </div>
-      {chartData.length ? (
+      {recordedDays ? (
         <div className="mt-6 h-[270px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData} margin={{ top: 8, right: 6, bottom: 0, left: -18 }}>
+            <LineChart data={chartData} margin={{ top: 8, right: 6, bottom: 0, left: 0 }}>
               <CartesianGrid stroke="#e5ebea" vertical={false} />
               <XAxis dataKey="date" tickLine={false} axisLine={false} tick={{ fill: "#536365", fontSize: 10 }} minTickGap={28} />
               <YAxis yAxisId="left" tickLine={false} axisLine={false} tick={{ fill: "#536365", fontSize: 10 }} width={34} />
@@ -82,13 +85,13 @@ export function CorrelationExplorer({ data }: { data: CorrelationPoint[] }) {
         <div className="mt-6 grid h-[270px] place-items-center rounded-lg bg-canvas text-center">
           <div>
             <Waypoints size={24} className="mx-auto text-muted" />
-            <p className="mt-3 text-sm font-medium">No trend data yet</p>
-            <p className="mt-1 text-xs text-muted">Add daily metrics to explore relationships.</p>
+            <p className="mt-3 text-sm font-medium">No readings in this period</p>
+            <p className="mt-1 text-xs text-muted">Sync Garmin or choose a longer range.</p>
           </div>
         </div>
       )}
       <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-xs text-muted">
-        <span>Showing {chartData.length} of {data.length} recorded days</span>
+        <span>{recordedDays} of {range} days have readings</span>
         <a href="/dashboard/trends" className="font-medium text-teal hover:underline">Explore metrics</a>
       </div>
     </section>

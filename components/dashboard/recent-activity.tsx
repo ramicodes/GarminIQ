@@ -9,7 +9,7 @@ export interface RecentActivityItem {
   averageHeartRateBpm: number | null;
 }
 
-export function RecentActivity({ activities }: { activities: RecentActivityItem[] }) {
+export function RecentActivity({ activities, timeZone }: { activities: RecentActivityItem[]; timeZone: string }) {
   return (
     <section className="rounded-xl border border-line bg-white p-5 shadow-card sm:p-6">
       <div className="flex items-center justify-between">
@@ -17,9 +17,9 @@ export function RecentActivity({ activities }: { activities: RecentActivityItem[
           <div className="text-xs font-medium text-muted">TRAINING LOG</div>
           <h2 className="mt-2 text-lg font-semibold tracking-tight">Recent activity</h2>
         </div>
-        <button className="grid size-9 place-items-center rounded-lg border border-line text-muted transition-colors hover:bg-teal-soft hover:text-teal" aria-label="View all activities">
+        <a href="/dashboard/activities" className="grid size-9 place-items-center rounded-lg border border-line text-muted transition-colors hover:bg-teal-soft hover:text-teal" aria-label="View all activities">
           <ArrowUpRight size={16} />
-        </button>
+        </a>
       </div>
       <div className="mt-4 divide-y divide-line">
         {activities.length ? activities.map((activity) => (
@@ -30,7 +30,7 @@ export function RecentActivity({ activities }: { activities: RecentActivityItem[
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-semibold">{activity.activityType}</div>
               <div className="mt-1 text-[11px] text-muted">
-                {activity.startedAt.toLocaleDateString("en", { month: "short", day: "numeric" })}
+                {activity.startedAt.toLocaleDateString("en", { month: "short", day: "numeric", timeZone })}
                 {activity.averageHeartRateBpm ? ` · ${activity.averageHeartRateBpm} bpm avg` : ""}
               </div>
             </div>

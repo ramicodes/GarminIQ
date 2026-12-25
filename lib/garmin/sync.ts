@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { addDays, dateFromKey, DEFAULT_TIME_ZONE, localDateKey } from "@/lib/dates";
 import { decryptGarminToken } from "@/lib/garmin/token-crypto";
 import { getPrisma } from "@/lib/prisma";
 
@@ -57,6 +58,12 @@ function calendarDate(value: unknown): string | undefined {
     : undefined;
 }
 
+/** Garmin GMT timestamps may omit the offset; without this they would be read in server time. */
+function gmtInstant(value: string): Date {
+  const normalized = value.trim().replace(" ", "T");
+  return new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalized) ? normalized : `${normalized}Z`);
+}
+
 function inRange(date: string, startDate: string, endDate: string) {
   return date >= startDate && date <= endDate;
 }
@@ -104,6 +111,7 @@ export function mapGarminSyncResponses(
   activitiesResponse: unknown,
   startDate: string,
   endDate: string,
+  timeZone = DEFAULT_TIME_ZONE,
 ) {
   const dailyRows = readArrayField(dailySummaries, "data", "daily summaries");
   const hrvRows = readArrayField(hrvSummaries, "hrvSummaries", "HRV");
@@ -160,15 +168,16 @@ export function mapGarminSyncResponses(
   for (const row of requireArray(activitiesResponse, "activities")) {
     if (!isRecord(row)) continue;
     const id = row.activityId;
-    const start = typeof row.startTimeGMT === "string" ? row.startTimeGMT : row.startTimeLocal;
-    const startedAt = typeof start === "string" ? new Date(start) : null;
+    const startedAt = typeof row.startTimeGMT === "string"
+      ? gmtInstant(row.startTimeGMT)
+      : typeof row.startTimeLocal === "string" ? new Date(row.startTimeLocal) : null;
     const duration = finiteNumber(row.duration);
     const localDate = typeof row.startTimeLocal === "string"
       ? calendarDate(row.startTimeLocal.slice(0, 10))
       : undefined;
     const activityDate = localDate ?? (
       startedAt && Number.isFinite(startedAt.getTime())
-        ? startedAt.toISOString().slice(0, 10)
+        ? localDateKey(startedAt, timeZone)
         : undefined
     );
     const activityType = isRecord(row.activityType) ? row.activityType.typeKey : undefined;
@@ -288,11 +297,17 @@ export async function fetchGarminSyncResponses(
   };
 }
 
+/** The seven calendar days ending today where the user lives. */
+export function getSyncWindow(now: Date, timeZone: string) {
+  const endDate = localDateKey(now, timeZone);
+  return { startDate: addDays(endDate, -6), endDate };
+}
+
 export async function syncRecentGarminData(userId: string): Promise<GarminSyncResult> {
   const database = getPrisma();
   const connection = await database.garminConnection.findUnique({
     where: { userId },
-    select: { accessTokenEncrypted: true, accessTokenExpiresAt: true },
+    select: { accessTokenEncrypted: true, accessTokenExpiresAt: true, user: { select: { timeZone: true } } },
   });
   if (!connection) {
     throw new GarminSyncError("Connect Garmin in Settings before syncing.", 409);
@@ -311,11 +326,8 @@ export async function syncRecentGarminData(userId: string): Promise<GarminSyncRe
     throw new GarminSyncError("The stored Garmin connection could not be decrypted. Reconnect in Settings.", 409);
   }
 
-  const end = new Date();
-  end.setUTCHours(0, 0, 0, 0);
-  const start = new Date(end.getTime() - 6 * 24 * 60 * 60 * 1000);
-  const startDate = start.toISOString().slice(0, 10);
-  const endDate = end.toISOString().slice(0, 10);
+  const { timeZone } = connection.user;
+  const { startDate, endDate } = getSyncWindow(new Date(), timeZone);
   const fetched = await fetchGarminSyncResponses(accessToken, startDate, endDate);
   const mapped = mapGarminSyncResponses(
     fetched.dailySummaries,
@@ -324,10 +336,11 @@ export async function syncRecentGarminData(userId: string): Promise<GarminSyncRe
     fetched.activities,
     startDate,
     endDate,
+    timeZone,
   );
 
   const metricWrites = mapped.metrics.map(({ date, values }) => {
-    const metricDate = new Date(`${date}T00:00:00.000Z`);
+    const metricDate = dateFromKey(date);
     const create: Prisma.DailyMetricUncheckedCreateInput = {
       userId,
       date: metricDate,

@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { MetricGuide } from "@/components/dashboard/metric-guide";
 import { authOptions } from "@/lib/auth";
+import { addDays, dateFromKey, DEFAULT_TIME_ZONE, localDateKey } from "@/lib/dates";
 import { averageAvailable } from "@/lib/metric-guide";
 import { getPrisma } from "@/lib/prisma";
 
@@ -11,15 +12,16 @@ export default async function MetricGuidePage() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return null;
   const database = getPrisma();
-  const [profile, metrics, activityCount, activityDuration] = await Promise.all([
-    database.user.findUnique({
-      where: { id: session.user.id },
-      select: { ageYears: true, heightCm: true, weightKg: true },
-    }),
+  const profile = await database.user.findUnique({
+    where: { id: session.user.id },
+    select: { ageYears: true, heightCm: true, weightKg: true, timeZone: true },
+  });
+  const timeZone = profile?.timeZone ?? DEFAULT_TIME_ZONE;
+  const today = localDateKey(new Date(), timeZone);
+  const weekStart = addDays(today, -6);
+  const [metrics, activityCandidates] = await Promise.all([
     database.dailyMetric.findMany({
-      where: { userId: session.user.id, date: { gte: new Date(Date.now() - 6 * 86400000) } },
-      orderBy: { date: "desc" },
-      take: 7,
+      where: { userId: session.user.id, date: { gte: dateFromKey(weekStart), lte: dateFromKey(today) } },
       select: {
         hrvMs: true,
         restingHeartRateBpm: true,
@@ -31,20 +33,14 @@ export default async function MetricGuidePage() {
         spo2Avg: true,
       },
     }),
-    database.activity.count({
-      where: {
-        userId: session.user.id,
-        startedAt: { gte: new Date(Date.now() - 7 * 86400000) },
-      },
-    }),
-    database.activity.aggregate({
-      where: {
-        userId: session.user.id,
-        startedAt: { gte: new Date(Date.now() - 7 * 86400000) },
-      },
-      _sum: { durationSeconds: true },
+    database.activity.findMany({
+      where: { userId: session.user.id, startedAt: { gte: dateFromKey(addDays(weekStart, -1)) } },
+      select: { startedAt: true, durationSeconds: true },
     }),
   ]);
+  const activities = activityCandidates.filter(
+    (activity) => localDateKey(activity.startedAt, timeZone) >= weekStart,
+  );
 
   const recent = {
     daysAvailable: metrics.length,
@@ -56,10 +52,10 @@ export default async function MetricGuidePage() {
     stressAvg: averageAvailable(metrics.map((metric) => metric.stressAvg)),
     bodyBattery: averageAvailable(metrics.map((metric) => metric.bodyBattery)),
     spo2Avg: averageAvailable(metrics.map((metric) => metric.spo2Avg)),
-    activityCount,
-    activityMinutes: activityDuration._sum.durationSeconds === null
-      ? null
-      : Math.round(activityDuration._sum.durationSeconds / 60),
+    activityCount: activities.length,
+    activityMinutes: activities.length
+      ? Math.round(activities.reduce((sum, activity) => sum + activity.durationSeconds, 0) / 60)
+      : null,
   };
 
   return (
@@ -69,6 +65,8 @@ export default async function MetricGuidePage() {
         heightCm: profile?.heightCm ?? null,
         weightKg: profile?.weightKg ?? null,
       }}
+      timeZone={timeZone}
+      timeZones={[...new Set([timeZone, "UTC", ...Intl.supportedValuesOf("timeZone")])].sort()}
       recent={recent}
     />
   );

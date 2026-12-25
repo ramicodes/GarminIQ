@@ -84,7 +84,7 @@ export function HealthTrendsExplorer({ data }: { data: HealthTrendPoint[] }) {
         </div>
       ) : (
         <div className="mt-5 grid h-[320px] place-items-center rounded-lg bg-canvas px-5 text-center">
-          <p className="text-sm font-semibold">No {metric.label.toLowerCase()} data yet</p>
+          <p className="text-sm font-semibold">No {metric.label.toLowerCase()} readings in this period</p>
           <p className="mt-1 max-w-sm text-xs leading-5 text-muted">
             Select another measure, connect Garmin, or load sample metrics to see this trend.
           </p>

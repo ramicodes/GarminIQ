@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   fetchGarminSyncResponses,
   GarminSyncError,
+  getSyncWindow,
   mapGarminSyncResponses,
 } from "./sync";
 
@@ -146,4 +147,31 @@ test("does not expose provider response bodies on authorization errors", async (
       !error.message.includes("private provider detail") &&
       /reconnect/i.test(error.message),
   );
+});
+
+test("syncs through the local day during the early hours in Dubai", () => {
+  const now = new Date("2026-12-25T21:30:00.000Z"); // 01:30 on December 26 in Dubai
+  assert.deepEqual(getSyncWindow(now, "Asia/Dubai"), { startDate: "2026-12-20", endDate: "2026-12-26" });
+  assert.deepEqual(getSyncWindow(now, "UTC"), { startDate: "2026-12-19", endDate: "2026-12-25" });
+});
+
+test("keeps an early-morning run and reads offset-free GMT times as UTC", () => {
+  const run = (startTimeGMT: string, startTimeLocal?: string) => mapGarminSyncResponses(
+    { data: [] },
+    [],
+    { hrvSummaries: [] },
+    [{ activityId: 7, activityType: { typeKey: "running" }, startTimeGMT, startTimeLocal, duration: 1800 }],
+    "2026-12-20",
+    "2026-12-26",
+    "Asia/Dubai",
+  ).activities;
+
+  for (const activities of [
+    run("2026-12-25 21:00:00", "2026-12-26 01:00:00"),
+    run("2026-12-25T21:00:00.000Z"),
+  ]) {
+    assert.equal(activities.length, 1);
+    assert.equal(activities[0].startedAt.toISOString(), "2026-12-25T21:00:00.000Z");
+  }
+  assert.deepEqual(run("2026-12-26T21:00:00Z"), []); // 01:00 on December 27 in Dubai
 });

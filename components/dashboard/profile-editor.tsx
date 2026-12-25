@@ -13,17 +13,26 @@ import {
 type ProfileDraft = Record<ProfileField, string>;
 type FieldErrors = Partial<Record<ProfileField, string>>;
 
-function toDraft(profile: UserProfileInput): ProfileDraft {
+function toDraft(profile: UserProfileInput, timeZone: string): ProfileDraft {
   return {
     ageYears: profile.ageYears?.toString() ?? "",
     heightCm: profile.heightCm?.toString() ?? "",
     weightKg: profile.weightKg?.toString() ?? "",
+    timeZone,
   };
 }
 
-export function ProfileEditor({ profile }: { profile: UserProfileInput }) {
+export function ProfileEditor({
+  profile,
+  timeZone,
+  timeZones,
+}: {
+  profile: UserProfileInput;
+  timeZone: string;
+  timeZones: string[];
+}) {
   const router = useRouter();
-  const [draft, setDraft] = useState<ProfileDraft>(() => toDraft(profile));
+  const [draft, setDraft] = useState<ProfileDraft>(() => toDraft(profile, timeZone));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [requestError, setRequestError] = useState("");
   const [message, setMessage] = useState("");
@@ -144,6 +153,21 @@ export function ProfileEditor({ profile }: { profile: UserProfileInput }) {
             {errors.weightKg && <span id="weightKg-error" className="mt-1 block text-xs text-danger">{errors.weightKg}</span>}
           </label>
         </div>
+        <label className="mt-3 block text-sm font-medium sm:max-w-sm">
+          Time zone
+          <span className="mt-1 block text-xs font-normal text-muted">decides which day your workouts and readings belong to</span>
+          <select
+            className={inputClass}
+            name="timeZone"
+            value={draft.timeZone}
+            onChange={(event) => updateField("timeZone", event.target.value)}
+            aria-invalid={Boolean(errors.timeZone)}
+            aria-describedby={errors.timeZone ? "timeZone-error" : undefined}
+          >
+            {timeZones.map((zone) => <option key={zone} value={zone}>{zone.replaceAll("_", " ")}</option>)}
+          </select>
+          {errors.timeZone && <span id="timeZone-error" className="mt-1 block text-xs text-danger">{errors.timeZone}</span>}
+        </label>
         {bmi !== null && (
           <p className="mt-4 rounded-lg bg-canvas px-3 py-2.5 text-sm" aria-live="polite">
             <span className="font-semibold">Calculated BMI: {bmi.toFixed(1)}</span>

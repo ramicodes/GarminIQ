@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { TrainingCalendar } from "@/components/dashboard/training-calendar";
 import { authOptions } from "@/lib/auth";
+import { addDays, dateFromKey, dateToKey, DEFAULT_TIME_ZONE, localDateKey } from "@/lib/dates";
 import { getPrisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -8,10 +9,15 @@ export const dynamic = "force-dynamic";
 export default async function CalendarPage() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return null;
-  const start = new Date();
+  const user = await getPrisma().user.findUnique({
+    where: { id: session.user.id },
+    select: { timeZone: true },
+  });
+  const timeZone = user?.timeZone ?? DEFAULT_TIME_ZONE;
+  const today = localDateKey(new Date(), timeZone);
+  const start = dateFromKey(today);
   start.setUTCDate(1);
   start.setUTCMonth(start.getUTCMonth() - 11);
-  start.setUTCHours(0, 0, 0, 0);
 
   const [metrics, activities] = await Promise.all([
     getPrisma().dailyMetric.findMany({
@@ -20,7 +26,7 @@ export default async function CalendarPage() {
       select: { date: true, steps: true, sleepScore: true },
     }),
     getPrisma().activity.findMany({
-      where: { userId: session.user.id, startedAt: { gte: start } },
+      where: { userId: session.user.id, startedAt: { gte: dateFromKey(addDays(dateToKey(start), -1)) } },
       orderBy: { startedAt: "asc" },
       select: { id: true, activityType: true, startedAt: true, durationSeconds: true },
     }),
@@ -32,11 +38,11 @@ export default async function CalendarPage() {
     activities: Array<{ id: string; activityType: string; durationSeconds: number }>;
   }>();
   for (const metric of metrics) {
-    const date = metric.date.toISOString().slice(0, 10);
+    const date = dateToKey(metric.date);
     byDate.set(date, { date, steps: metric.steps, sleepScore: metric.sleepScore, activities: [] });
   }
   for (const activity of activities) {
-    const date = activity.startedAt.toISOString().slice(0, 10);
+    const date = localDateKey(activity.startedAt, timeZone);
     const entry = byDate.get(date) ?? { date, steps: null, sleepScore: null, activities: [] };
     entry.activities.push({
       id: activity.id,
@@ -52,7 +58,7 @@ export default async function CalendarPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Calendar</h1>
         <p className="mt-1 text-sm text-muted">Browse training and daily health readings by date.</p>
       </div>
-      <TrainingCalendar entries={[...byDate.values()]} />
+      <TrainingCalendar today={today} entries={[...byDate.values()]} />
     </div>
   );
 }

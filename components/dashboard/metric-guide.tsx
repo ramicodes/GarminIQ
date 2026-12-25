@@ -89,9 +89,13 @@ function MetricRow({
 
 export function MetricGuide({
   profile,
+  timeZone,
+  timeZones,
   recent,
 }: {
   profile: UserProfileInput;
+  timeZone: string;
+  timeZones: string[];
   recent: RecentMetrics;
 }) {
   const bmi = calculateBmi(profile.heightCm, profile.weightKg);
@@ -113,7 +117,7 @@ export function MetricGuide({
         </p>
       </header>
 
-      <ProfileEditor profile={profile} />
+      <ProfileEditor profile={profile} timeZone={timeZone} timeZones={timeZones} />
 
       <section className="rounded-xl border border-teal-border bg-teal-soft px-4 py-4 sm:px-5">
         <div className="flex items-start gap-3">

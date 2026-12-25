@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Activity, Search } from "lucide-react";
 import type { RecentActivityItem } from "@/components/dashboard/recent-activity";
 
-export function ActivityBrowser({ activities }: { activities: RecentActivityItem[] }) {
+export function ActivityBrowser({ activities, timeZone }: { activities: RecentActivityItem[]; timeZone: string }) {
   const [query, setQuery] = useState("");
   const [type, setType] = useState("all");
   const types = useMemo(
@@ -60,7 +60,7 @@ export function ActivityBrowser({ activities }: { activities: RecentActivityItem
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-semibold">{activity.activityType}</span>
                     <time className="mt-1 block text-xs text-muted" dateTime={activity.startedAt.toISOString()}>
-                      {activity.startedAt.toLocaleDateString("en", { weekday: "short", month: "short", day: "numeric" })}
+                      {activity.startedAt.toLocaleDateString("en", { weekday: "short", month: "short", day: "numeric", timeZone })}
                     </time>
                   </span>
                 </div>

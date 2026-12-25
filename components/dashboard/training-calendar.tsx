@@ -15,11 +15,13 @@ function dateKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-export function TrainingCalendar({ entries }: { entries: CalendarEntry[] }) {
-  const [month, setMonth] = useState(() => {
-    const date = new Date();
-    return new Date(date.getFullYear(), date.getMonth(), 1);
-  });
+function monthOf(key: string) {
+  const [year, month] = key.split("-").map(Number);
+  return new Date(year, month - 1, 1);
+}
+
+export function TrainingCalendar({ entries, today }: { entries: CalendarEntry[]; today: string }) {
+  const [month, setMonth] = useState(() => monthOf(today));
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const byDate = useMemo(() => new Map(entries.map((entry) => [entry.date, entry])), [entries]);
   const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
@@ -45,7 +47,7 @@ export function TrainingCalendar({ entries }: { entries: CalendarEntry[] }) {
           </div>
           <div className="flex gap-1">
             <Button variant="outline" size="icon" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={16} /></Button>
-            <Button variant="outline" size="sm" onClick={() => { const date = new Date(); setMonth(new Date(date.getFullYear(), date.getMonth(), 1)); setSelectedDate(dateKey(date)); }}>Today</Button>
+            <Button variant="outline" size="sm" onClick={() => { setMonth(monthOf(today)); setSelectedDate(today); }}>Today</Button>
             <Button variant="outline" size="icon" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={16} /></Button>
           </div>
         </div>
@@ -72,8 +74,9 @@ export function TrainingCalendar({ entries }: { entries: CalendarEntry[] }) {
               >
                 <span className={`grid size-6 place-items-center rounded-md text-xs ${isSelected ? "bg-teal text-white" : "text-ink"}`}>{day}</span>
                 {entry?.activities.length ? (
-                  <span className="mt-1 block truncate rounded bg-teal-soft px-1 py-0.5 text-[9px] font-semibold text-teal sm:text-[10px]">
-                    {entry.activities.length} {entry.activities.length === 1 ? "workout" : "workouts"}
+                  <span className="mt-1 block truncate rounded bg-teal-soft px-1 py-0.5 text-center text-[10px] font-semibold text-teal sm:text-left">
+                    {entry.activities.length}
+                    <span className="hidden sm:inline"> {entry.activities.length === 1 ? "workout" : "workouts"}</span>
                   </span>
                 ) : entry && (
                   <span className="mt-1 hidden text-[10px] text-muted sm:block">{entry.steps?.toLocaleString() ?? "—"} steps</span>
@@ -83,7 +86,7 @@ export function TrainingCalendar({ entries }: { entries: CalendarEntry[] }) {
           })}
         </div>
         <p className="mt-3 flex items-center gap-2 text-xs text-muted">
-          <span className="size-2 rounded-sm bg-teal" /> Activity recorded
+          <span className="size-2 rounded-sm bg-teal" /> <span className="sm:hidden">Number of workouts</span><span className="hidden sm:inline">Activity recorded</span>
         </p>
       </div>
       <aside className="rounded-xl border border-line bg-white p-5 shadow-card">
