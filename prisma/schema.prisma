@@ -1,0 +1,139 @@
+generator client {
+  provider = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AnomalySeverity {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum AnomalyStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+model User {
+  id              String            @id @default(cuid())
+  email           String            @unique
+  name            String?
+  passwordHash    String?
+  ageYears        Int?
+  heightCm        Float?
+  weightKg        Float?
+  timeZone        String            @default("Asia/Dubai")
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  garminConnection GarminConnection?
+  dailyMetrics    DailyMetric[]
+  activities      Activity[]
+  anomalyAlerts   AnomalyAlert[]
+
+  @@map("users")
+}
+
+model GarminConnection {
+  id                    String    @id @default(cuid())
+  userId                String    @unique
+  accessTokenEncrypted  String
+  accessTokenExpiresAt  DateTime?
+  connectedAt           DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("garmin_connections")
+}
+
+model DailyMetric {
+  id                  String   @id @default(cuid())
+  userId              String
+  date                DateTime @db.Date
+  restingHeartRateBpm Int?
+  hrvMs               Float?
+  sleepScore          Int?
+  sleepDurationMin    Int?
+  steps               Int?
+  activeCalories      Int?
+  stressAvg           Int?
+  bodyBattery         Int?
+  spo2Avg             Float?
+  weightKg            Float?
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId, date])
+  @@map("daily_metrics")
+}
+
+model Activity {
+  id                     String   @id @default(cuid())
+  userId                 String
+  garminActivityId       String
+  activityType           String
+  startedAt              DateTime
+  durationSeconds        Int
+  distanceMeters         Float?
+  calories               Int?
+  averageHeartRateBpm    Int?
+  maxHeartRateBpm        Int?
+  aerobicTrainingEffect  Float?
+  elevationGainMeters    Float?
+  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, garminActivityId])
+  @@index([userId, startedAt])
+  @@map("activities")
+}
+
+model AnomalyAlert {
+  id        String          @id @default(cuid())
+  userId    String
+  date      DateTime        @db.Date
+  type      String
+  severity  AnomalySeverity
+  status    AnomalyStatus   @default(OPEN)
+  title     String
+  detail    String
+  createdAt DateTime        @default(now())
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date, type])
+  @@index([userId, status, date])
+  @@map("anomaly_alerts")
+}
+
+model GarminWebhookEvent {
+  id               String   @id @default(cuid())
+  providerEventId  String   @unique
+  eventType        String
+  payload          Json
+  receivedAt       DateTime @default(now())
+
+  @@index([receivedAt])
+  @@map("garmin_webhook_events")
+}
+
+model AuthRateLimitBucket {
+  key             String   @id
+  windowStartedAt DateTime @db.Timestamptz(3)
+  attempts        Int
+
+  @@index([windowStartedAt])
+  @@map("auth_rate_limit_buckets")
+}
+
+
+model OwnerBootstrapClaim {
+  id        String   @id
+  userId    String   @unique
+  claimedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@map("owner_bootstrap_claims")
+}
