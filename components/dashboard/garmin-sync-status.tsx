@@ -58,15 +58,18 @@ export function GarminSyncStatus({
         <Item label="API key expires" value={keyExpiry ?? "Unknown"} />
         <Item label="Past year imported" value={`${history.importedDays} of ${history.totalDays} days`} />
         <Item
-          label="Missing data"
+          label="Failed Garmin requests"
           value={gaps.length ? gaps.map((gap) => `${gap.source}: ${gap.days} days`).join(", ") : "None recorded"}
         />
       </dl>
       {gaps.length > 0 && (
         <p className="mt-3 text-xs leading-5 text-muted">
-          Garmin did not return these when asked. Daily sync retries each a few times.
+          Garmin returned an error for these days. Daily sync retries each a few times.
         </p>
       )}
+      <p className="mt-3 text-xs leading-5 text-muted">
+        Nights without sleep or HRV readings, such as when the watch was not worn, are not counted as failures.
+      </p>
       {!complete && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <Button onClick={importHistory} disabled={running} aria-busy={running}>

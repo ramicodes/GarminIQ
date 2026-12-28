@@ -42,7 +42,7 @@ Create a key on the Personal API Key page in Garmin Connect account settings. Ga
 - **Gaps:** if Garmin fails to return one data source, the affected days are recorded, shown in Settings and retried up to five times. Missing values stay missing rather than becoming zero.
 - **Warnings:** the dashboard shows a notice when a sync fails, the key is within seven days of expiring, or nothing has synced for two days.
 
-To check the requests against your own account without a database, run `GARMIN_API_KEY=... npm run garmin:check`. It prints field names and counts, never readings or credentials.
+To check the requests against your own account without a database, run `GARMIN_API_KEY=... npm run garmin:check`. It prints field names, counts and dates without sleep or HRV, never readings or credentials.
 
 ## Dashboard views
 
