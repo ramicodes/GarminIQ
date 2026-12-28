@@ -1,10 +1,12 @@
 import type { PrismaClient } from "@prisma/client";
 import { hash } from "bcryptjs";
+import { refreshAlerts } from "../lib/alert-store";
 import { getPrisma } from "../lib/prisma";
 import { assertDemoSeedAllowed } from "../lib/registration";
 
 let prisma: PrismaClient | undefined;
 const DAY_MS = 24 * 60 * 60 * 1000;
+const SEED_DAYS = 120;
 const SEED_EMAIL = "demo@garminiq.local";
 
 function randomGenerator(seed: number) {
@@ -40,9 +42,9 @@ async function main() {
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
 
-  for (let offset = 29; offset >= 0; offset -= 1) {
+  for (let offset = SEED_DAYS - 1; offset >= 0; offset -= 1) {
     const date = new Date(today.getTime() - offset * DAY_MS);
-    const day = 29 - offset;
+    const day = SEED_DAYS - 1 - offset;
     const hardSession = day % 6 === 2 || day % 6 === 3;
     const longRun = day % 7 === 5;
     const trainingLoad = (hardSession ? 1 : 0) + (longRun ? 0.7 : 0);
@@ -103,36 +105,13 @@ async function main() {
         create: { userId: user.id, garminActivityId, activityType: "Running", ...activityValues },
       });
     }
-
-    if (sleepScore < 58 || restingHeartRateBpm > 64) {
-      const type = sleepScore < 58 ? "LOW_SLEEP_SCORE" : "ELEVATED_RESTING_HR";
-      const title = sleepScore < 58 ? "Sleep score below baseline" : "Resting heart rate elevated";
-      await prisma.anomalyAlert.upsert({
-        where: { userId_date_type: { userId: user.id, date, type } },
-        update: {
-          severity: sleepScore < 48 || restingHeartRateBpm > 69 ? "HIGH" : "MEDIUM",
-          title,
-          detail:
-            sleepScore < 58
-              ? `Sleep score was ${sleepScore}; compare recovery and training load before your next hard session.`
-              : `Resting heart rate was ${restingHeartRateBpm} bpm; review recent recovery and other symptoms.`,
-        },
-        create: {
-          userId: user.id,
-          date,
-          type,
-          severity: sleepScore < 48 || restingHeartRateBpm > 69 ? "HIGH" : "MEDIUM",
-          title,
-          detail:
-            sleepScore < 58
-              ? `Sleep score was ${sleepScore}; compare recovery and training load before your next hard session.`
-              : `Resting heart rate was ${restingHeartRateBpm} bpm; review recent recovery and other symptoms.`,
-        },
-      });
-    }
   }
 
-  console.log("Seeded 30 days of correlated demo biometrics for demo@garminiq.local.");
+  // Earlier versions of this script wrote sample alerts; real checks replace them.
+  await prisma.anomalyAlert.deleteMany({ where: { userId: user.id, type: { in: ["LOW_SLEEP_SCORE", "ELEVATED_RESTING_HR"] } } });
+  await refreshAlerts(prisma, user.id);
+
+  console.log(`Seeded ${SEED_DAYS} days of correlated demo biometrics for demo@garminiq.local.`);
 }
 
 main()

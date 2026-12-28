@@ -23,6 +23,7 @@ class FakeGarmin {
   validToken = "";
   keyRejected = false;
   fail: (source: string, start: string) => number | null = () => null;
+  hrv: (date: string) => number = () => 55;
 
   fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -49,7 +50,7 @@ class FakeGarmin {
       return Response.json({ data: days.map((calendarDate) => ({ calendarDate, movement: { steps: { value: 5000 } } })) });
     }
     if (source === "sleep") return Response.json(days.map((calendarDate) => ({ calendarDate, sleepTimeSeconds: 25_200 })));
-    if (source === "HRV") return Response.json({ hrvSummaries: days.map((calendarDate) => ({ calendarDate, lastNightAvg: 55 })) });
+    if (source === "HRV") return Response.json({ hrvSummaries: days.map((calendarDate) => ({ calendarDate, lastNightAvg: this.hrv(calendarDate) })) });
     return Response.json([{
       activityId: Number(end.replaceAll("-", "")),
       activityType: { typeKey: "running" },
@@ -203,6 +204,20 @@ test("refuses overlapping runs and recovers from an abandoned lock", async () =>
   assert.equal(garmin.requests, 0);
   await database.garminConnection.update({ where: { userId }, data: { syncLockedUntil: new Date(Date.now() - 1000) } });
   await syncRecentGarminData(database, userId, options(garmin));
+});
+
+test("each sync checks the new readings for alerts", async () => {
+  const garmin = new FakeGarmin();
+  await connect(garmin);
+  await importGarminHistory(database, userId, options(garmin));
+  const checked = async () => (await database.user.findUniqueOrThrow({ where: { id: userId } })).alertsCheckedThrough;
+  assert.equal(dateToKey((await checked())!), today, "a finished import is checked");
+  assert.equal(await database.anomalyAlert.count({ where: { userId } }), 0);
+
+  garmin.hrv = (date) => (date > addDays(today, -7) ? 40 : 55);
+  await syncRecentGarminData(database, userId, options(garmin));
+  const [alert] = await database.anomalyAlert.findMany({ where: { userId } });
+  assert.equal(alert?.type, "SUSTAINED_LOW_HRV");
 });
 
 test("the scheduled run syncs recent days and finishes history unattended", async () => {

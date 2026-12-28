@@ -29,6 +29,8 @@ model User {
   heightCm        Float?
   weightKg        Float?
   timeZone        String            @default("Asia/Dubai")
+  /// Last calendar day covered by an alert check; null until the first one.
+  alertsCheckedThrough DateTime?    @db.Date
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
   garminConnection GarminConnection?

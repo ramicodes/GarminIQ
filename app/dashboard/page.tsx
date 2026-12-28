@@ -1,9 +1,9 @@
 import { Activity, Footprints, HeartPulse, Moon } from "lucide-react";
 import { getServerSession } from "next-auth";
 import { AnomalyAlerts } from "@/components/dashboard/anomaly-alerts";
-import { CorrelationExplorer } from "@/components/dashboard/correlation-explorer";
 import { ReadinessCard } from "@/components/dashboard/readiness-card";
 import { RecentActivity } from "@/components/dashboard/recent-activity";
+import { RelationshipsCard } from "@/components/dashboard/relationships-card";
 import { authOptions } from "@/lib/auth";
 import { formatDateKey, greetingFor } from "@/lib/dates";
 import { loadOverview } from "@/lib/overview";
@@ -23,7 +23,7 @@ export default async function DashboardPage() {
   if (!user) return null;
   const now = new Date();
   const overview = await loadOverview(database, session.user.id, user.timeZone, now);
-  const { todayMetric, averageSteps, averageSleepMin, averageHrvMs, trainingMinutes } = overview;
+  const { averageSteps, averageSleepMin, averageHrvMs, trainingMinutes } = overview;
   const todayLabel = formatDateKey(overview.today, { weekday: "long", month: "long", day: "numeric" });
   return (
     <>
@@ -45,13 +45,8 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      <div className="mt-7 grid gap-5 xl:grid-cols-[1.4fr_1fr]">
-        <ReadinessCard
-          score={overview.readiness}
-          hrvMs={todayMetric?.hrvMs ?? null}
-          sleepScore={todayMetric?.sleepScore ?? null}
-          bodyBattery={todayMetric?.bodyBattery ?? null}
-        />
+      <div className="mt-7 grid items-start gap-5 xl:grid-cols-[1.4fr_1fr]">
+        <ReadinessCard readiness={overview.readiness} />
         <section className="rounded-xl border border-line bg-white p-5 shadow-card sm:p-6">
           <div className="text-xs font-medium text-muted">YOUR LAST 7 DAYS</div>
           <h2 className="mt-2 text-lg font-semibold tracking-tight">A week in signals</h2>
@@ -67,10 +62,10 @@ export default async function DashboardPage() {
 
       <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1.4fr_1fr]">
         <div className="space-y-5">
-          <CorrelationExplorer data={overview.series} />
+          <RelationshipsCard relationships={overview.relationships} />
           <RecentActivity activities={overview.recentActivities} timeZone={user.timeZone} />
         </div>
-        <AnomalyAlerts alerts={overview.alerts} />
+        <AnomalyAlerts alerts={overview.alerts} checkedThrough={overview.alertsCheckedThrough} />
       </div>
     </>
   );
