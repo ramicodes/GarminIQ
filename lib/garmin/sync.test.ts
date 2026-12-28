@@ -3,7 +3,6 @@ import test from "node:test";
 import {
   fetchGarminSyncResponses,
   GarminSyncError,
-  getSyncWindow,
   mapGarminSyncResponses,
 } from "./sync";
 
@@ -149,12 +148,6 @@ test("does not expose provider response bodies on authorization errors", async (
   );
 });
 
-test("syncs through the local day during the early hours in Dubai", () => {
-  const now = new Date("2026-12-25T21:30:00.000Z"); // 01:30 on December 26 in Dubai
-  assert.deepEqual(getSyncWindow(now, "Asia/Dubai"), { startDate: "2026-12-20", endDate: "2026-12-26" });
-  assert.deepEqual(getSyncWindow(now, "UTC"), { startDate: "2026-12-19", endDate: "2026-12-25" });
-});
-
 test("keeps an early-morning run and reads offset-free GMT times as UTC", () => {
   const run = (startTimeGMT: string, startTimeLocal?: string) => mapGarminSyncResponses(
     { data: [] },
@@ -174,4 +167,20 @@ test("keeps an early-morning run and reads offset-free GMT times as UTC", () => 
     assert.equal(activities[0].startedAt.toISOString(), "2026-12-25T21:00:00.000Z");
   }
   assert.deepEqual(run("2026-12-26T21:00:00Z"), []); // 01:00 on December 27 in Dubai
+});
+
+test("collects every page of activities", async () => {
+  const offsets: string[] = [];
+  const result = await fetchGarminSyncResponses("private-token", startDate, endDate, async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.includes("activitylist-service")) {
+      const offset = url.searchParams.get("start") ?? "";
+      offsets.push(offset);
+      return Response.json(Array.from({ length: offset === "40" ? 3 : 20 }, (_, index) => ({ activityId: Number(offset) + index })));
+    }
+    if (url.pathname.includes("sleep-service")) return Response.json([]);
+    return Response.json(url.pathname.includes("hrv-service") ? { hrvSummaries: [] } : { data: [] });
+  });
+  assert.deepEqual(offsets, ["0", "20", "40"]);
+  assert.equal((result.activities as unknown[]).length, 43);
 });

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { authOptions } from "@/lib/auth";
+import { connectionNotice } from "@/lib/garmin/status";
 import { getPrisma } from "@/lib/prisma";
 
 export default async function AuthenticatedDashboardLayout({
@@ -12,14 +13,33 @@ export default async function AuthenticatedDashboardLayout({
 
   const user = await getPrisma().user.findUnique({
     where: { id: session.user.id },
-    select: { name: true, email: true, garminConnection: { select: { id: true } } },
+    select: {
+      name: true,
+      email: true,
+      timeZone: true,
+      garminConnection: {
+        select: { apiKeyEncrypted: true, apiKeyExpiresAt: true, lastSyncAt: true, lastSyncError: true, connectedAt: true },
+      },
+    },
   });
   if (!user) redirect("/sign-in");
+
+  const garminNotice = connectionNotice(
+    user.garminConnection && {
+      hasApiKey: Boolean(user.garminConnection.apiKeyEncrypted),
+      apiKeyExpiresAt: user.garminConnection.apiKeyExpiresAt,
+      lastSyncAt: user.garminConnection.lastSyncAt,
+      lastSyncError: user.garminConnection.lastSyncError,
+      connectedAt: user.garminConnection.connectedAt,
+    },
+    user.timeZone,
+  );
 
   return (
     <DashboardShell
       userName={user.name?.trim() || user.email}
       garminConnected={Boolean(user.garminConnection)}
+      garminNotice={garminNotice}
     >
       {children}
     </DashboardShell>
