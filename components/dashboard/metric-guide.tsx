@@ -26,7 +26,7 @@ function SourceLink({ href, children }: { href: string; children: React.ReactNod
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex items-center gap-1 font-medium text-teal underline decoration-teal/40 underline-offset-2 hover:decoration-teal"
+      className="inline-flex items-center gap-1 font-medium text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
     >
       {children}<ArrowUpRight size={12} aria-hidden="true" />
     </a>
@@ -54,15 +54,15 @@ function MetricRow({
   children: React.ReactNode;
 }) {
   return (
-    <article id={id} className="grid scroll-mt-20 gap-4 py-6 target:bg-teal-soft/40 lg:grid-cols-[minmax(0,1.5fr)_minmax(250px,1fr)] lg:gap-8">
+    <article id={id} className="grid scroll-mt-20 gap-4 py-6 target:bg-primary-soft/40 lg:grid-cols-[minmax(0,1.5fr)_minmax(250px,1fr)] lg:gap-8">
       <div className="max-w-prose text-sm leading-6 text-muted">
         <h3 className="flex items-start gap-2 text-sm font-semibold text-ink">
-          <span className="mt-0.5 shrink-0 text-teal" aria-hidden="true">{icon}</span>
+          <span className="mt-0.5 shrink-0 text-primary" aria-hidden="true">{icon}</span>
           {title}
         </h3>
         <p className="mt-2">{what}</p>
         <p className="mt-2"><span className="font-medium text-ink">What the evidence supports: </span>{evidence}</p>
-        {forYou && <p className="mt-2 border-l-2 border-teal-border pl-3 text-ink">{forYou}</p>}
+        {forYou && <p className="mt-2 border-l-2 border-primary-border pl-3 text-ink">{forYou}</p>}
         <div className="mt-2 text-xs leading-5">{source}</div>
       </div>
       <div className="space-y-2">{children}</div>
@@ -107,9 +107,9 @@ export function MetricGuide({
 
       <ProfileEditor profile={profile} timeZone={timeZone} timeZones={timeZones} />
 
-      <section id="reading-together" className="scroll-mt-20 rounded-xl border border-teal-border bg-teal-soft px-4 py-4 sm:px-5">
+      <section id="reading-together" className="scroll-mt-20 rounded-card border border-primary-border bg-primary-soft px-4 py-4 sm:px-5">
         <div className="flex items-start gap-3">
-          <Sparkles className="mt-0.5 shrink-0 text-teal" size={18} aria-hidden="true" />
+          <Sparkles className="mt-0.5 shrink-0 text-primary" size={18} aria-hidden="true" />
           <div className="max-w-3xl">
             <h2 className="text-sm font-semibold">How to read these signals together</h2>
             <p className="mt-1 text-sm leading-6 text-ink">
@@ -124,7 +124,7 @@ export function MetricGuide({
         </div>
       </section>
 
-      <section className="rounded-xl border border-line bg-white px-4 shadow-card sm:px-6">
+      <section className="rounded-card border border-line bg-surface px-4 shadow-card sm:px-6">
         <div className="border-b border-line py-5">
           <h2 className="text-lg font-semibold">Your signals, in context</h2>
           <p className="mt-1 text-sm leading-6 text-muted">
@@ -208,7 +208,7 @@ export function MetricGuide({
               <>
                 <SourceLink href="https://www.cdc.gov/physical-activity-basics/guidelines/index.html">CDC activity recommendations by age</SourceLink>
                 {separator}
-                <a href="/dashboard/weekly" className="font-medium text-teal underline decoration-teal/40 underline-offset-2 hover:decoration-teal">Your training last week</a>
+                <a href="/dashboard/weekly" className="font-medium text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary">Your training last week</a>
               </>
             }
           >
@@ -263,7 +263,7 @@ export function MetricGuide({
               </>
             }
           >
-            <div className="rounded-lg bg-canvas px-3 py-3 text-ink">
+            <div className="rounded-control bg-canvas px-3 py-3 text-ink">
               <div className="text-lg font-semibold tabular-nums">{bmi === null ? "Not calculated" : bmi.toFixed(1)}</div>
               <p className="mt-1 text-xs leading-5 text-muted">
                 {bmi === null
@@ -276,9 +276,9 @@ export function MetricGuide({
       </section>
 
       <section className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(260px,0.8fr)]">
-        <div className="rounded-xl border border-line bg-white p-5 shadow-card sm:p-6">
+        <div className="panel p-5 sm:p-6">
           <div className="flex items-start gap-3">
-            <Sparkles className="mt-0.5 shrink-0 text-teal" size={18} aria-hidden="true" />
+            <Sparkles className="mt-0.5 shrink-0 text-primary" size={18} aria-hidden="true" />
             <div className="max-w-prose">
               <h2 className="text-base font-semibold">A longevity-clinician perspective</h2>
               <p className="mt-2 text-sm leading-6 text-muted">
@@ -290,7 +290,7 @@ export function MetricGuide({
             </div>
           </div>
         </div>
-        <aside className="rounded-xl border border-line bg-canvas p-5 sm:p-6">
+        <aside className="rounded-card border border-line bg-canvas p-5 sm:p-6">
           <h2 className="text-base font-semibold">A note on targets</h2>
           <p className="mt-2 text-sm leading-6 text-muted">
             A precise healthy range depends on clinical history, medications, symptoms, measurement method, and more than the profile details entered here. Discuss persistent concerns or major changes with a qualified clinician.

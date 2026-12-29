@@ -44,7 +44,7 @@ export function TrainingCalendar({ entries, today }: { entries: CalendarEntry[];
 
   return (
     <section className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(250px,0.7fr)]">
-      <div className="rounded-xl border border-line bg-white p-4 shadow-card sm:p-6">
+      <div className="panel p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">{month.toLocaleDateString("en", { month: "long", year: "numeric" })}</h2>
@@ -55,7 +55,7 @@ export function TrainingCalendar({ entries, today }: { entries: CalendarEntry[];
               aria-label="Year"
               value={month.getFullYear()}
               onChange={(event) => { setMonth(new Date(Number(event.target.value), month.getMonth(), 1)); setSelectedDate(null); }}
-              className="h-9 rounded-lg border border-line bg-white px-2 text-sm outline-none focus:border-teal focus:ring-2 focus:ring-teal/20"
+              className="h-9 rounded-control border border-line bg-surface px-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             >
               {years.map((year) => <option key={year} value={year}>{year}</option>)}
             </select>
@@ -81,13 +81,13 @@ export function TrainingCalendar({ entries, today }: { entries: CalendarEntry[];
                 onClick={() => setSelectedDate(key)}
                 aria-pressed={isSelected}
                 aria-label={`${date.toLocaleDateString("en", { month: "long", day: "numeric" })}, ${entry?.activities.length ?? 0} activities`}
-                className={`min-h-[65px] border-b border-r border-line p-1.5 text-left transition-colors hover:bg-teal-soft/60 sm:min-h-[90px] sm:p-2 ${
-                  isSelected ? "bg-teal-soft ring-2 ring-inset ring-teal" : "bg-white"
+                className={`min-h-[65px] border-b border-r border-line p-1.5 text-left transition-colors hover:bg-primary-soft/60 sm:min-h-[90px] sm:p-2 ${
+                  isSelected ? "bg-primary-soft ring-2 ring-inset ring-primary" : "bg-surface"
                 }`}
               >
-                <span className={`grid size-6 place-items-center rounded-md text-xs ${isSelected ? "bg-teal text-white" : "text-ink"}`}>{day}</span>
+                <span className={`grid size-6 place-items-center rounded-md text-xs ${isSelected ? "bg-primary text-on-primary" : "text-ink"}`}>{day}</span>
                 {entry?.activities.length ? (
-                  <span className="mt-1 block truncate rounded bg-teal-soft px-1 py-0.5 text-center text-[10px] font-semibold text-teal sm:text-left">
+                  <span className="mt-1 block truncate rounded bg-primary-soft px-1 py-0.5 text-center text-[10px] font-semibold text-primary sm:text-left">
                     {entry.activities.length}
                     <span className="hidden sm:inline"> {entry.activities.length === 1 ? "workout" : "workouts"}</span>
                   </span>
@@ -99,11 +99,11 @@ export function TrainingCalendar({ entries, today }: { entries: CalendarEntry[];
           })}
         </div>
         <p className="mt-3 flex items-center gap-2 text-xs text-muted">
-          <span className="size-2 rounded-sm bg-teal" /> <span className="sm:hidden">Number of workouts</span><span className="hidden sm:inline">Activity recorded</span>
+          <span className="size-2 rounded-sm bg-primary" /> <span className="sm:hidden">Number of workouts</span><span className="hidden sm:inline">Activity recorded</span>
         </p>
       </div>
-      <aside className="rounded-xl border border-line bg-white p-5 shadow-card">
-        <div className="flex items-center gap-2 text-teal"><CalendarDays size={17} /><h2 className="text-sm font-semibold text-ink">Day details</h2></div>
+      <aside className="panel p-5">
+        <div className="flex items-center gap-2 text-primary"><CalendarDays size={17} /><h2 className="text-sm font-semibold text-ink">Day details</h2></div>
         {selectedDate ? (
           <>
             <p className="mt-4 text-sm font-semibold">
@@ -140,5 +140,5 @@ export function TrainingCalendar({ entries, today }: { entries: CalendarEntry[];
 }
 
 function Detail({ label, value }: { label: string; value: string }) {
-  return <div className="rounded-lg border border-line bg-canvas p-3"><dt className="text-[11px] text-muted">{label}</dt><dd className="mt-1 text-sm font-semibold">{value}</dd></div>;
+  return <div className="rounded-control border border-line bg-canvas p-3"><dt className="text-[11px] text-muted">{label}</dt><dd className="mt-1 text-sm font-semibold">{value}</dd></div>;
 }

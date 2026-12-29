@@ -50,21 +50,21 @@ export function GarminSyncButton({ connected }: { connected: boolean }) {
 
   if (!connected) {
     return (
-      <a href="/dashboard/settings" className="inline-flex h-9 items-center rounded-lg bg-teal px-3 text-xs font-medium text-white transition-colors hover:bg-[#075956]">
+      <a href="/dashboard/settings" className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-primary px-3 text-xs font-medium text-on-primary transition-colors hover:bg-primary/90">
         Connect Garmin
       </a>
     );
   }
 
   return (
-    <div className="flex flex-col items-end gap-1">
-      <Button size="sm" onClick={sync} disabled={pending} aria-busy={pending}>
+    <div className="relative">
+      <Button size="sm" className="rounded-full" onClick={sync} disabled={pending} aria-busy={pending}>
         {pending ? <LoaderCircle size={14} className="animate-spin" /> : <RefreshCw size={14} />}
         <span className="hidden sm:inline">{pending ? "Syncing…" : "Sync data"}</span>
         <span className="sm:hidden">{pending ? "Syncing" : "Sync"}</span>
       </Button>
       {(message || error) && (
-        <p role={error ? "alert" : "status"} className={`max-w-72 text-right text-[11px] leading-4 ${error ? "text-danger" : "text-muted"}`}>
+        <p role={error ? "alert" : "status"} className={`absolute right-0 top-12 w-64 rounded-control border border-line bg-surface p-3 text-xs leading-5 shadow-card ${error ? "text-danger" : "text-ink"}`}>
           {error || message}
         </p>
       )}

@@ -33,7 +33,7 @@ const VISIBLE_ALERTS = 3;
 export function AnomalyAlerts({ alerts, checkedThrough }: { alerts: AnomalyItem[]; checkedThrough: string | null }) {
   const StatusIcon = checkedThrough ? CircleCheck : CircleDashed;
   return (
-    <section id="anomaly-alerts" className="rounded-xl border border-line bg-white p-5 shadow-card sm:p-6">
+    <section id="anomaly-alerts" className="panel p-5 sm:p-6">
       <div className="flex items-center justify-between">
         <div>
           <div className="text-xs font-medium text-muted">KEEP AN EYE ON</div>
@@ -47,7 +47,7 @@ export function AnomalyAlerts({ alerts, checkedThrough }: { alerts: AnomalyItem[
         {alerts.length ? alerts.slice(0, VISIBLE_ALERTS).map((alert) => (
           <AlertItem key={alert.id} alert={alert} />
         )) : (
-          <div className="grid min-h-44 place-items-center rounded-lg bg-canvas px-5 text-center">
+          <div className="grid min-h-44 place-items-center rounded-control bg-canvas px-5 text-center">
             <div>
               <StatusIcon size={22} className="mx-auto text-muted" />
               <p className="mt-3 text-sm font-medium">{checkedThrough ? "No open alerts" : "Not evaluated yet"}</p>
@@ -62,7 +62,7 @@ export function AnomalyAlerts({ alerts, checkedThrough }: { alerts: AnomalyItem[
       </div>
       {alerts.length > VISIBLE_ALERTS && (
         <details className="mt-4">
-          <summary className="cursor-pointer text-xs font-semibold text-teal hover:underline">
+          <summary className="cursor-pointer text-xs font-semibold text-primary hover:underline">
             Show {alerts.length - VISIBLE_ALERTS} more
           </summary>
           <div className="mt-3 space-y-3">
@@ -76,7 +76,7 @@ export function AnomalyAlerts({ alerts, checkedThrough }: { alerts: AnomalyItem[
 
 function AlertItem({ alert }: { alert: AnomalyItem }) {
   return (
-    <article className="rounded-lg border border-line p-3.5">
+    <article className="rounded-control border border-line p-3.5">
       <div className="flex items-start gap-3">
         <AlertCircle size={17} className={`mt-0.5 shrink-0 ${
           alert.severity === "HIGH" ? "text-danger" : alert.severity === "LOW" ? "text-info" : "text-warning"
@@ -90,7 +90,7 @@ function AlertItem({ alert }: { alert: AnomalyItem }) {
           </div>
           <p className="mt-1.5 text-[11px] leading-5 text-muted">
             {alert.detail}
-            {alertGuide[alert.type] && <>{" "}<a href={alertGuide[alert.type]} className="font-medium text-teal hover:underline">What this can mean</a></>}
+            {alertGuide[alert.type] && <>{" "}<a href={alertGuide[alert.type]} className="font-medium text-primary hover:underline">What this can mean</a></>}
           </p>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <time className="text-[11px] text-muted">

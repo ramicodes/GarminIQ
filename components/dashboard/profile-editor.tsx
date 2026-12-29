@@ -95,10 +95,10 @@ export function ProfileEditor({
     }
   }
 
-  const inputClass = "mt-1 h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink outline-none focus:border-teal focus:ring-2 focus:ring-teal/20";
+  const inputClass = "mt-1 h-10 w-full rounded-control border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
 
   return (
-    <section className="rounded-xl border border-line bg-white p-5 shadow-card sm:p-6">
+    <section className="panel p-5 sm:p-6">
       <h2 className="text-base font-semibold">Your context</h2>
       <p className="mt-1 text-sm leading-5 text-muted">
         Add optional profile details. They stay with your {APP_NAME} account and are not read from Garmin.
@@ -181,14 +181,14 @@ export function ProfileEditor({
           {errors.timeZone && <span id="timeZone-error" className="mt-1 block text-xs text-danger">{errors.timeZone}</span>}
         </label>
         {bmi !== null && (
-          <p className="mt-4 rounded-lg bg-canvas px-3 py-2.5 text-sm" aria-live="polite">
+          <p className="mt-4 rounded-control bg-canvas px-3 py-2.5 text-sm" aria-live="polite">
             <span className="font-semibold">Calculated BMI: {bmi.toFixed(1)}</span>
             <span className="ml-2 text-muted">
               {bmiCategory ?? "BMI categories for people under 20 require age- and sex-specific percentiles."}
             </span>
           </p>
         )}
-        {message && <p className="mt-3 text-sm text-teal" role="status">{message}</p>}
+        {message && <p className="mt-3 text-sm text-primary" role="status">{message}</p>}
         {requestError && <p className="mt-3 text-sm text-danger" role="alert">{requestError}</p>}
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={pending} aria-busy={pending}>

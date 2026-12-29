@@ -46,7 +46,7 @@ export default async function HomePage() {
         <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3">
           <a
             href={registrationOpen ? "/register" : "/sign-in"}
-            className="inline-flex h-10 items-center rounded-lg bg-teal px-4 text-sm font-medium text-white hover:bg-[#075956]"
+            className="inline-flex h-10 items-center rounded-control bg-primary px-4 text-sm font-medium text-on-primary hover:bg-primary/90"
           >
             {registrationOpen ? "Create an account" : "Sign in"}
           </a>
@@ -59,7 +59,7 @@ export default async function HomePage() {
             alt="A readiness score of 88 with the heart rate variability, sleep and resting heart rate readings behind it, beside averages for the past week"
             sizes="(min-width: 1024px) 976px, (min-width: 640px) 100vw, 180vw"
             priority
-            className="h-auto w-full rounded-xl border border-line object-cover object-left max-sm:aspect-[57/54]"
+            className="h-auto w-full rounded-card border border-line object-cover object-left max-sm:aspect-[57/54]"
           />
           <figcaption className="mt-2 text-xs text-muted">Part of the overview page, with made-up sample data.</figcaption>
         </figure>
@@ -76,7 +76,7 @@ export default async function HomePage() {
           </dl>
         </section>
 
-        <section aria-labelledby="data" className="mt-14 rounded-xl border border-line bg-white p-5 shadow-card sm:p-7">
+        <section aria-labelledby="data" className="mt-14 rounded-card border border-line bg-surface p-5 shadow-card sm:p-7">
           <h2 id="data" className="text-xl font-semibold tracking-tight">Your data stays yours</h2>
           <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-6 text-muted">
             <li>You choose whether to connect Garmin, and you can disconnect at any time.</li>

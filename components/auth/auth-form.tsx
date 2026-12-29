@@ -69,9 +69,9 @@ export function AuthForm({
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10">
-      <section className="w-full max-w-[420px] rounded-xl border border-line bg-white p-7 shadow-card sm:p-9">
+      <section className="w-full max-w-[420px] rounded-card border border-line bg-surface p-7 shadow-card sm:p-9">
         <Link href="/" className="inline-flex items-center gap-2 text-sm font-bold text-ink">
-          <span className="grid size-9 place-items-center rounded-lg bg-teal-soft text-teal"><Activity size={19} /></span>
+          <span className="grid size-9 place-items-center rounded-control bg-primary-soft text-primary"><Activity size={19} /></span>
           {APP_NAME}
         </Link>
         <h1 className="mt-8 text-2xl font-semibold tracking-tight">{isRegister ? "Create your account" : "Welcome back"}</h1>
@@ -86,7 +86,7 @@ export function AuthForm({
                 autoComplete="name"
                 name="name"
                 maxLength={80}
-                className="mt-1.5 h-10 w-full rounded-lg border border-line px-3 text-sm outline-none transition focus:border-teal focus:ring-2 focus:ring-teal/20"
+                className="mt-1.5 h-10 w-full rounded-control border border-line px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             </label>
           )}
@@ -98,7 +98,7 @@ export function AuthForm({
               name="email"
               type="email"
               maxLength={254}
-              className="mt-1.5 h-10 w-full rounded-lg border border-line px-3 text-sm outline-none transition focus:border-teal focus:ring-2 focus:ring-teal/20"
+              className="mt-1.5 h-10 w-full rounded-control border border-line px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
           </label>
           <label className="block text-sm font-medium">
@@ -111,20 +111,20 @@ export function AuthForm({
                 type={showPassword ? "text" : "password"}
                 minLength={isRegister ? 12 : undefined}
                 maxLength={128}
-                className="h-10 w-full rounded-lg border border-line px-3 pr-11 text-sm outline-none transition focus:border-teal focus:ring-2 focus:ring-teal/20"
+                className="h-10 w-full rounded-control border border-line px-3 pr-11 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
               <button
                 type="button"
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 onClick={() => setShowPassword((value) => !value)}
-                className="absolute inset-y-0 right-0 grid w-10 place-items-center text-muted hover:text-teal"
+                className="absolute inset-y-0 right-0 grid w-10 place-items-center text-muted hover:text-primary"
               >
                 {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </span>
             {isRegister && <span className="mt-1 block text-xs text-muted">At least 12 characters.</span>}
           </label>
-          {error && <p role="alert" className="rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
+          {error && <p role="alert" className="rounded-control border border-danger/20 bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
           <Button type="submit" disabled={pending} className="w-full">
             {pending ? "Please wait…" : isRegister ? "Create account" : "Sign in"}
           </Button>
@@ -133,12 +133,12 @@ export function AuthForm({
           {isRegister ? (
             <>
               Already have an account?{" "}
-              <a className="font-semibold text-teal hover:underline" href="/sign-in">Sign in</a>
+              <a className="font-semibold text-primary hover:underline" href="/sign-in">Sign in</a>
             </>
           ) : registrationEnabled ? (
             <>
               New to {APP_NAME}?{" "}
-              <a className="font-semibold text-teal hover:underline" href="/register">Create an account</a>
+              <a className="font-semibold text-primary hover:underline" href="/register">Create an account</a>
             </>
           ) : null}
         </p>

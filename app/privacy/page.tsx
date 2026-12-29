@@ -32,7 +32,7 @@ function Fact({ value, missing }: { value: string | null; missing: string }) {
 function Contact() {
   const email = POLICY_FACTS.contactEmail;
   return email
-    ? <a href={`mailto:${email}`} className="font-semibold text-teal hover:underline">{email}</a>
+    ? <a href={`mailto:${email}`} className="font-semibold text-primary hover:underline">{email}</a>
     : <Fact value={null} missing="privacy contact email" />;
 }
 
@@ -80,7 +80,7 @@ export default function PrivacyPage() {
   return (
     <PublicFrame>
       <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
-        <article className="rounded-xl border border-line bg-white p-5 text-sm leading-6 text-muted shadow-card sm:p-9">
+        <article className="rounded-card border border-line bg-surface p-5 text-sm leading-6 text-muted shadow-card sm:p-9">
           <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{APP_NAME} privacy policy</h1>
           <p className="mt-2">
             <strong className="font-semibold text-ink">Effective date:</strong>{" "}
@@ -153,7 +153,7 @@ export default function PrivacyPage() {
             <p>
               You can also withdraw {APP_NAME}’s access from your Garmin account. Your use of Garmin’s own services is covered
               by{" "}
-              <a href="https://www.garmin.com/privacy/connect" className="font-semibold text-teal hover:underline">Garmin’s privacy policy</a>.
+              <a href="https://www.garmin.com/privacy/connect" className="font-semibold text-primary hover:underline">Garmin’s privacy policy</a>.
             </p>
           </Section>
 

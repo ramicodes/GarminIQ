@@ -1,57 +1,48 @@
 import { getServerSession } from "next-auth";
-import { HealthTrendsExplorer } from "@/components/dashboard/health-trends-explorer";
+import { HealthTrendsExplorer, type WeekVerdict } from "@/components/dashboard/health-trends-explorer";
 import { authOptions } from "@/lib/auth";
-import { dateFromKey, dateToKey, DEFAULT_TIME_ZONE, formatDateKey, lastDays, localDateKey } from "@/lib/dates";
+import { dateFromKey, DEFAULT_TIME_ZONE, localDateKey } from "@/lib/dates";
+import { describeSignal } from "@/lib/guide";
+import { loadGuideDays } from "@/lib/guide-data";
 import { getPrisma } from "@/lib/prisma";
+import { buildTrendData, TREND_KEYS, trendRange, type TrendKey } from "@/lib/trends";
 
 export const dynamic = "force-dynamic";
 const MIN_DAYS = 90;
 const DAY_MS = 86_400_000;
 
-export default async function HealthTrendsPage() {
+export default async function HealthTrendsPage({ searchParams }: { searchParams: Promise<{ m?: string | string[]; r?: string | string[] }> }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return null;
-  const user = await getPrisma().user.findUnique({
-    where: { id: session.user.id },
-    select: { timeZone: true },
-  });
-  const today = localDateKey(new Date(), user?.timeZone ?? DEFAULT_TIME_ZONE);
-  const metrics = await getPrisma().dailyMetric.findMany({
-    where: { userId: session.user.id, date: { lte: dateFromKey(today) } },
-    orderBy: { date: "asc" },
-    select: {
-      date: true,
-      hrvMs: true,
-      sleepScore: true,
-      restingHeartRateBpm: true,
-      steps: true,
-      bodyBattery: true,
-    },
-  });
-  const days = metrics.length
-    ? Math.max(MIN_DAYS, Math.round((dateFromKey(today).getTime() - metrics[0].date.getTime()) / DAY_MS) + 1)
-    : MIN_DAYS;
-  const byDay = new Map(metrics.map((metric) => [dateToKey(metric.date), metric]));
-  // One entry per calendar day, so ranges count days and gaps stay visible in time.
-  const data = lastDays(today, days).map((day) => {
-    const metric = byDay.get(day);
-    return {
-      date: formatDateKey(day, days > 365 ? { year: "numeric", month: "short", day: "numeric" } : undefined),
-      hrvMs: metric?.hrvMs ?? null,
-      sleepScore: metric?.sleepScore ?? null,
-      restingHeartRateBpm: metric?.restingHeartRateBpm ?? null,
-      steps: metric?.steps ?? null,
-      bodyBattery: metric?.bodyBattery ?? null,
-    };
-  });
+  const database = getPrisma();
+  const userId = session.user.id;
+  const [user, oldest, activities, { m, r }] = await Promise.all([
+    database.user.findUnique({ where: { id: userId }, select: { timeZone: true } }),
+    database.dailyMetric.findFirst({ where: { userId }, orderBy: { date: "asc" }, select: { date: true } }),
+    database.activity.findMany({ where: { userId }, select: { startedAt: true, durationSeconds: true } }),
+    searchParams,
+  ]);
+  const timeZone = user?.timeZone ?? DEFAULT_TIME_ZONE;
+  const today = localDateKey(new Date(), timeZone);
+  const count = oldest ? Math.round((dateFromKey(today).getTime() - oldest.date.getTime()) / DAY_MS) + 1 : 0;
+  const days = await loadGuideDays(database, userId, today, Math.max(MIN_DAYS, count));
+  const training = new Map<string, number>();
+  for (const { startedAt, durationSeconds } of activities) {
+    const day = localDateKey(startedAt, timeZone);
+    training.set(day, (training.get(day) ?? 0) + durationSeconds / 60);
+  }
+  for (const [day, minutes] of training) training.set(day, Math.round(minutes));
+  const verdicts = Object.fromEntries(TREND_KEYS.map((key) => {
+    const { week, usual, comparison } = describeSignal(days, key);
+    return [key, { week: week?.value ?? null, usual: usual && [usual.low, usual.high], comparison }];
+  })) as Record<TrendKey, WeekVerdict>;
 
   return (
-    <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Health trends</h1>
-        <p className="mt-1 text-sm text-muted">Choose a measure and time range to explore your recorded signals.</p>
-      </div>
-      <HealthTrendsExplorer data={data} />
-    </div>
+    <HealthTrendsExplorer
+      data={buildTrendData(days, training)}
+      verdicts={verdicts}
+      initialMeasure={TREND_KEYS.find((key) => key === m) ?? "hrvMs"}
+      initialRange={trendRange(r)}
+    />
   );
 }

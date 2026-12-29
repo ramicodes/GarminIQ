@@ -22,7 +22,7 @@ export function SignalPanel({ signal, today, titled }: { signal: SignalContext; 
   const { key, latest, week, usual, comparison, comparable } = signal;
   const trend = trendText(signal);
   return (
-    <div className="rounded-lg bg-canvas px-3 py-3 text-ink">
+    <div className="rounded-control bg-canvas px-3 py-3 text-ink">
       {titled && <div className="mb-1 text-xs font-semibold">{GUIDE_SIGNALS[key].label}</div>}
       {latest ? (
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -74,7 +74,7 @@ function WeeklyLine({ signal }: { signal: SignalContext }) {
     <svg
       viewBox="-3 0 206 36"
       preserveAspectRatio="none"
-      className="mt-2 h-9 w-full text-teal"
+      className="mt-2 h-9 w-full text-primary"
       role="img"
       aria-label={`Weekly averages over the past ${CHART_WEEKS} weeks, from ${formatGuideValue(min, signal.key)} to ${formatGuideValue(min + range, signal.key)}`}
     >

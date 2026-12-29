@@ -65,7 +65,7 @@ export function OwnerBootstrapForm() {
           autoComplete="off"
           name="bootstrapToken"
           type="password"
-          className="mt-1.5 h-10 w-full rounded-lg border border-line px-3 text-sm outline-none transition focus:border-teal focus:ring-2 focus:ring-teal/20"
+          className="mt-1.5 h-10 w-full rounded-control border border-line px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
         />
       </label>
       <label className="block text-sm font-medium">
@@ -74,7 +74,7 @@ export function OwnerBootstrapForm() {
           autoComplete="name"
           maxLength={80}
           name="name"
-          className="mt-1.5 h-10 w-full rounded-lg border border-line px-3 text-sm outline-none transition focus:border-teal focus:ring-2 focus:ring-teal/20"
+          className="mt-1.5 h-10 w-full rounded-control border border-line px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
         />
       </label>
       <label className="block text-sm font-medium">
@@ -85,7 +85,7 @@ export function OwnerBootstrapForm() {
           maxLength={254}
           name="email"
           type="email"
-          className="mt-1.5 h-10 w-full rounded-lg border border-line px-3 text-sm outline-none transition focus:border-teal focus:ring-2 focus:ring-teal/20"
+          className="mt-1.5 h-10 w-full rounded-control border border-line px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
         />
       </label>
       <label className="block text-sm font-medium">
@@ -97,11 +97,11 @@ export function OwnerBootstrapForm() {
           maxLength={128}
           name="password"
           type="password"
-          className="mt-1.5 h-10 w-full rounded-lg border border-line px-3 text-sm outline-none transition focus:border-teal focus:ring-2 focus:ring-teal/20"
+          className="mt-1.5 h-10 w-full rounded-control border border-line px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
         />
         <span className="mt-1 block text-xs text-muted">At least 12 characters.</span>
       </label>
-      {error && <p role="alert" className="rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
+      {error && <p role="alert" className="rounded-control border border-danger/20 bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
       <Button type="submit" disabled={pending} className="w-full">
         {pending ? "Please wait…" : "Create owner account"}
       </Button>

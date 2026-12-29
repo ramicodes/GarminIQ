@@ -4,6 +4,7 @@ import { addDays, dateFromKey, dateToKey, localDateKey } from "@/lib/dates";
 import { averageAvailable } from "@/lib/metric-guide";
 import { computeReadiness } from "@/lib/readiness";
 import { testRelationships } from "@/lib/relationships";
+import { buildHistory } from "@/lib/today";
 
 export async function loadOverview(database: PrismaClient, userId: string, timeZone: string, now = new Date()) {
   const today = localDateKey(now, timeZone);
@@ -11,7 +12,7 @@ export async function loadOverview(database: PrismaClient, userId: string, timeZ
     loadDailyRecords(database, userId, timeZone, today),
     database.dailyMetric.findMany({
       where: { userId, date: { gte: dateFromKey(addDays(today, -6)), lte: dateFromKey(today) } },
-      select: { steps: true, sleepDurationMin: true, hrvMs: true },
+      select: { date: true, steps: true, sleepDurationMin: true, hrvMs: true },
     }),
     database.dailyMetric.findFirst({ where: { userId }, orderBy: { date: "desc" }, select: { date: true } }),
     database.activity.findMany({ where: { userId }, orderBy: { startedAt: "desc" }, take: 4 }),
@@ -24,8 +25,19 @@ export async function loadOverview(database: PrismaClient, userId: string, timeZ
   ]);
   const weekTraining = days.slice(-7).reduce((sum, day) => sum + (day.trainingMinutes ?? 0), 0);
 
+  const stepsByDay = new Map(weekMetrics.map((metric) => [dateToKey(metric.date), metric.steps]));
+
   return {
     today,
+    history: buildHistory(days),
+    week: days.slice(-7).map((day) => ({
+      date: day.date,
+      steps: stepsByDay.get(day.date) ?? null,
+      sleepDurationMin: day.sleepDurationMin,
+      hrvMs: day.hrvMs,
+      trainingMinutes: day.trainingMinutes,
+    })),
+    trainingYear: days.map((day) => ({ date: day.date, minutes: day.trainingMinutes })),
     latestDate: latestRecord ? dateToKey(latestRecord.date) : null,
     readiness: computeReadiness(days),
     relationships: testRelationships(days),
