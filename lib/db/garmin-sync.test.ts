@@ -275,6 +275,34 @@ test("importing again after Garmin removed data keeps what is stored", async () 
   assert.deepEqual(await database.garminRecord.findMany({ where: { userId }, orderBy: { id: "asc" } }), records);
 });
 
+test("a range is saved in short transactions", async () => {
+  const garmin = new FakeGarmin();
+  await connect(garmin);
+  const sizes: number[] = [];
+  const counted = new Proxy(database, {
+    get(target, key) {
+      if (key !== "$transaction") return Reflect.get(target, key);
+      return (writes: Parameters<typeof target.$transaction>[0]) => {
+        sizes.push((writes as unknown as unknown[]).length);
+        return target.$transaction(writes);
+      };
+    },
+  });
+  await importGarminHistory(counted, userId, { ...options(garmin), budgetMs: 0 });
+  assert.equal(await storedDays(), 28);
+  assert.ok(sizes.length > 1 && Math.max(...sizes) <= 10, sizes.join(", "));
+});
+
+test("an empty reply counts as no data rather than a gap", async () => {
+  const garmin = new FakeGarmin();
+  await connect(garmin);
+  garmin.fail = (source) => (source === "HRV" ? 204 : null);
+  const result = await syncRecentGarminData(database, userId, options(garmin));
+  assert.deepEqual(result.warnings, []);
+  assert.equal(await database.garminSyncGap.count({ where: { userId } }), 0);
+  assert.equal(await storedDays(), 8);
+});
+
 test("the scheduled run syncs recent days and finishes history unattended", async () => {
   // Limits this run to the test's own account on a shared database.
   const others = await database.garminConnection.count({ where: { userId: { notIn: users }, apiKeyEncrypted: { not: null } } });
