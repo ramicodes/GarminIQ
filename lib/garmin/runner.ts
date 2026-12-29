@@ -28,6 +28,8 @@ const TOKEN_MARGIN_MS = 5 * 60_000;
 const LOCK_MS = 6 * 60_000;
 const MAX_GAP_ATTEMPTS = 5;
 const GAP_WINDOWS_PER_RUN = 2;
+/** Prisma cancels a transaction after 5 seconds, and every write is a round trip to the database. One more checks the connection. */
+const WRITES_PER_TRANSACTION = 9;
 
 export interface SyncOptions {
   now?: Date;
@@ -234,11 +236,13 @@ async function importWindow(
 
   const range = { gte: dateFromKey(start), lte: dateFromKey(end) };
   const succeeded = SYNC_ENDPOINTS.filter((source) => !fetched.warnings.includes(source));
-  writes.push(database.garminSyncGap.deleteMany({ where: { userId, date: range, source: { in: succeeded } } }));
+  const gapWrites: Prisma.PrismaPromise<unknown>[] = [
+    database.garminSyncGap.deleteMany({ where: { userId, date: range, source: { in: succeeded } } }),
+  ];
   if (warnings.length && !fetched.rateLimited) {
     const dates: string[] = [];
     for (let date = start; date <= end; date = addDays(date, 1)) dates.push(date);
-    writes.push(
+    gapWrites.push(
       database.garminSyncGap.createMany({
         data: warnings.flatMap((source) => dates.map((date) => ({ userId, date: dateFromKey(date), source }))),
         skipDuplicates: true,
@@ -249,7 +253,11 @@ async function importWindow(
       }),
     );
   }
-  await saveWhileConnected(database, session, writes);
+  // Each write can safely be repeated, so a range that fails partway is simply read again. Gaps change only once its data is in.
+  for (let from = 0; from < writes.length; from += WRITES_PER_TRANSACTION) {
+    await saveWhileConnected(database, session, writes.slice(from, from + WRITES_PER_TRANSACTION));
+  }
+  await saveWhileConnected(database, session, gapWrites);
 
   if (fetched.rateLimited) {
     // What arrived is saved, but progress is not advanced, so this range is read again.

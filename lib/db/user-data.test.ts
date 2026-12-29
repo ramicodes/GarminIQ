@@ -202,3 +202,21 @@ test("data deleted while an import is running does not come back", async () => {
   await assert.rejects(importGarminHistory(database, userId, options), /disconnected during the sync/);
   assert.deepEqual(await counts(userId), nothing);
 });
+
+test("data deleted while a range is being saved does not come back", async () => {
+  await database.garminConnection.update({ where: { userId }, data: { historyNextEnd: dateFromKey(addDays(today, -7)) } });
+  let saves = 0;
+  const interrupted = new Proxy(database, {
+    get(target, key) {
+      if (key !== "$transaction") return Reflect.get(target, key);
+      return async (writes: Parameters<typeof target.$transaction>[0]) => {
+        saves += 1;
+        if (saves === 2) await deleteImportedData(database, userId);
+        return target.$transaction(writes);
+      };
+    },
+  });
+  await assert.rejects(importGarminHistory(interrupted, userId, garmin().options), /disconnected during the sync/);
+  assert.equal(saves, 2);
+  assert.deepEqual(await counts(userId), nothing);
+});
