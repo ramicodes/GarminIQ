@@ -3,6 +3,7 @@ import test from "node:test";
 import { addDays, lastDays } from "./dates";
 import type { GuideDay } from "./guide";
 import { chooseWeek, lastFinishedWeek, mondayOf, SUMMARY_DAYS, summarizeWeek, type WeekActivity } from "./weekly";
+import { goalText } from "./weekly-text";
 
 const end = "2026-12-27"; // a Sunday
 function steadyDays(): GuideDay[] {
@@ -83,4 +84,15 @@ test("short nights use the guidance for the age", () => {
   assert.deepEqual(summarizeWeek(days, [], 40).shortNights, { nights: 1, of: 7, minimumMinutes: 420 });
   assert.equal(summarizeWeek(days, [], 15).shortNights?.nights, 7);
   assert.equal(summarizeWeek(days, [], null).shortNights, null);
+});
+
+test("the sleep goal asks for an age only when it is missing", () => {
+  const text = (days: GuideDay[], ageYears: number | null) =>
+    goalText(summarizeWeek(days, [], ageYears), { ageYears, sex: null, trainingBackground: null, goal: "sleep" }) ?? "";
+  const unrecorded = steadyDays();
+  for (const day of week(unrecorded)) day.sleepDurationMin = null;
+  assert.match(text(steadyDays(), null), /^Add your age/);
+  assert.match(text(unrecorded, null), /^Add your age/);
+  assert.match(text(unrecorded, 40), /^No nights were recorded/);
+  assert.match(text(steadyDays(), 40), /^Every recorded night/);
 });
