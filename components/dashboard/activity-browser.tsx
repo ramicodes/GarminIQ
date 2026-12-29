@@ -2,11 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { Activity, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { RecentActivityItem } from "@/components/dashboard/recent-activity";
+
+const PAGE_SIZE = 100;
 
 export function ActivityBrowser({ activities, timeZone }: { activities: RecentActivityItem[]; timeZone: string }) {
   const [query, setQuery] = useState("");
   const [type, setType] = useState("all");
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const types = useMemo(
     () => [...new Set(activities.map((activity) => activity.activityType))].sort(),
     [activities],
@@ -26,7 +30,7 @@ export function ActivityBrowser({ activities, timeZone }: { activities: RecentAc
           <input
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => { setQuery(event.target.value); setLimit(PAGE_SIZE); }}
             placeholder="Search activity type"
             className="h-10 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-sm outline-none focus:border-teal focus:ring-2 focus:ring-teal/20"
           />
@@ -35,7 +39,7 @@ export function ActivityBrowser({ activities, timeZone }: { activities: RecentAc
           <span className="sr-only">Filter by activity type</span>
           <select
             value={type}
-            onChange={(event) => setType(event.target.value)}
+            onChange={(event) => { setType(event.target.value); setLimit(PAGE_SIZE); }}
             className="h-10 w-full rounded-lg border border-line bg-white px-3 text-sm outline-none focus:border-teal focus:ring-2 focus:ring-teal/20 sm:min-w-44"
           >
             <option value="all">All activity types</option>
@@ -45,7 +49,7 @@ export function ActivityBrowser({ activities, timeZone }: { activities: RecentAc
       </div>
 
       <p className="mt-4 text-xs text-muted" aria-live="polite">
-        Showing {filtered.length} of {activities.length} activities
+        Showing {Math.min(limit, filtered.length)} of {filtered.length} {filtered.length === 1 ? "activity" : "activities"}
       </p>
       {filtered.length ? (
         <div className="mt-2 overflow-hidden rounded-xl border border-line bg-white shadow-card">
@@ -53,14 +57,14 @@ export function ActivityBrowser({ activities, timeZone }: { activities: RecentAc
             <span>Activity</span><span>Distance</span><span>Duration</span><span>Avg. heart rate</span>
           </div>
           <ul className="divide-y divide-line">
-            {filtered.map((activity) => (
+            {filtered.slice(0, limit).map((activity) => (
               <li key={activity.id} className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1.5fr)_1fr_1fr_1fr] sm:items-center sm:gap-4 sm:px-5">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-teal-soft text-teal"><Activity size={17} /></span>
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-semibold">{activity.activityType}</span>
                     <time className="mt-1 block text-xs text-muted" dateTime={activity.startedAt.toISOString()}>
-                      {activity.startedAt.toLocaleDateString("en", { weekday: "short", month: "short", day: "numeric", timeZone })}
+                      {activity.startedAt.toLocaleDateString("en", { weekday: "short", year: "numeric", month: "short", day: "numeric", timeZone })}
                     </time>
                   </span>
                 </div>
@@ -79,6 +83,11 @@ export function ActivityBrowser({ activities, timeZone }: { activities: RecentAc
               </li>
             ))}
           </ul>
+          {filtered.length > limit && (
+            <div className="border-t border-line p-4 text-center">
+              <Button variant="outline" size="sm" onClick={() => setLimit(limit + PAGE_SIZE)}>Show more</Button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="mt-2 rounded-xl border border-line bg-white px-6 py-14 text-center">

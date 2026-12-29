@@ -24,6 +24,11 @@ export function TrainingCalendar({ entries, today }: { entries: CalendarEntry[];
   const [month, setMonth] = useState(() => monthOf(today));
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const byDate = useMemo(() => new Map(entries.map((entry) => [entry.date, entry])), [entries]);
+  const years = useMemo(() => {
+    const listed = [month.getFullYear(), Number(today.slice(0, 4)), ...entries.map((entry) => Number(entry.date.slice(0, 4)))];
+    const first = Math.min(...listed);
+    return Array.from({ length: Math.max(...listed) - first + 1 }, (_, index) => first + index).reverse();
+  }, [entries, month, today]);
   const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const leadingDays = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
   const monthPrefix = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}-`;
@@ -40,12 +45,20 @@ export function TrainingCalendar({ entries, today }: { entries: CalendarEntry[];
   return (
     <section className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(250px,0.7fr)]">
       <div className="rounded-xl border border-line bg-white p-4 shadow-card sm:p-6">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">{month.toLocaleDateString("en", { month: "long", year: "numeric" })}</h2>
             <p className="mt-1 text-xs text-muted">{trainingDays} training days recorded</p>
           </div>
           <div className="flex gap-1">
+            <select
+              aria-label="Year"
+              value={month.getFullYear()}
+              onChange={(event) => { setMonth(new Date(Number(event.target.value), month.getMonth(), 1)); setSelectedDate(null); }}
+              className="h-9 rounded-lg border border-line bg-white px-2 text-sm outline-none focus:border-teal focus:ring-2 focus:ring-teal/20"
+            >
+              {years.map((year) => <option key={year} value={year}>{year}</option>)}
+            </select>
             <Button variant="outline" size="icon" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={16} /></Button>
             <Button variant="outline" size="sm" onClick={() => { setMonth(monthOf(today)); setSelectedDate(today); }}>Today</Button>
             <Button variant="outline" size="icon" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={16} /></Button>

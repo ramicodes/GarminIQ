@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth";
 import { TrainingCalendar } from "@/components/dashboard/training-calendar";
 import { authOptions } from "@/lib/auth";
-import { addDays, dateFromKey, dateToKey, DEFAULT_TIME_ZONE, localDateKey } from "@/lib/dates";
+import { dateToKey, DEFAULT_TIME_ZONE, localDateKey } from "@/lib/dates";
 import { getPrisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -15,18 +15,15 @@ export default async function CalendarPage() {
   });
   const timeZone = user?.timeZone ?? DEFAULT_TIME_ZONE;
   const today = localDateKey(new Date(), timeZone);
-  const start = dateFromKey(today);
-  start.setUTCDate(1);
-  start.setUTCMonth(start.getUTCMonth() - 11);
 
   const [metrics, activities] = await Promise.all([
     getPrisma().dailyMetric.findMany({
-      where: { userId: session.user.id, date: { gte: start } },
+      where: { userId: session.user.id },
       orderBy: { date: "asc" },
       select: { date: true, steps: true, sleepScore: true },
     }),
     getPrisma().activity.findMany({
-      where: { userId: session.user.id, startedAt: { gte: dateFromKey(addDays(dateToKey(start), -1)) } },
+      where: { userId: session.user.id },
       orderBy: { startedAt: "asc" },
       select: { id: true, activityType: true, startedAt: true, durationSeconds: true },
     }),

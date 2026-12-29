@@ -2,7 +2,8 @@ import { getServerSession } from "next-auth";
 import { GarminConnectionForm } from "@/components/dashboard/garmin-connection-form";
 import { GarminSyncStatus } from "@/components/dashboard/garmin-sync-status";
 import { authOptions } from "@/lib/auth";
-import { HISTORY_DAYS } from "@/lib/garmin/runner";
+import { addDays, dateToKey, DEFAULT_TIME_ZONE, formatDateKey } from "@/lib/dates";
+import { FULL_HISTORY_FLOOR, oldestStoredDay } from "@/lib/garmin/runner";
 import { getPrisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -11,8 +12,9 @@ export default async function SettingsPage() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return null;
   const userId = session.user.id;
-  const [connection, gapGroups] = await Promise.all([
-    getPrisma().garminConnection.findUnique({
+  const database = getPrisma();
+  const [connection, gapGroups, storedDays, storedActivities, records] = await Promise.all([
+    database.garminConnection.findUnique({
       where: { userId },
       select: {
         lastSyncAt: true,
@@ -22,17 +24,21 @@ export default async function SettingsPage() {
         user: { select: { timeZone: true } },
       },
     }),
-    getPrisma().garminSyncGap.groupBy({
+    database.garminSyncGap.groupBy({
       by: ["source"],
       where: { userId },
       _count: true,
       orderBy: { source: "asc" },
     }),
+    database.dailyMetric.count({ where: { userId } }),
+    database.activity.count({ where: { userId } }),
+    database.garminRecord.count({ where: { userId } }),
   ]);
-  const timeZone = connection?.user.timeZone;
-  const remainingDays = connection?.historyStart && connection.historyNextEnd
-    ? Math.round((connection.historyNextEnd.getTime() - connection.historyStart.getTime()) / 86_400_000) + 1
-    : 0;
+  const timeZone = connection?.user.timeZone ?? DEFAULT_TIME_ZONE;
+  const oldest = await oldestStoredDay(database, userId, timeZone);
+  const historyStart = connection?.historyStart ? dateToKey(connection.historyStart) : null;
+  const nextEnd = connection?.historyNextEnd ? dateToKey(connection.historyNextEnd) : null;
+  const fullDate = (key: string) => formatDateKey(key, { dateStyle: "medium" });
 
   return (
     <div className="max-w-3xl">
@@ -47,7 +53,16 @@ export default async function SettingsPage() {
         <GarminSyncStatus
           lastSync={connection.lastSyncAt?.toLocaleString("en", { dateStyle: "medium", timeStyle: "short", timeZone }) ?? null}
           keyExpiry={connection.apiKeyExpiresAt?.toLocaleDateString("en", { dateStyle: "medium", timeZone }) ?? null}
-          history={{ importedDays: connection.historyStart ? HISTORY_DAYS - remainingDays : 0, totalDays: HISTORY_DAYS }}
+          stored={{
+            since: oldest ? fullDate(oldest) : null,
+            days: storedDays,
+            activities: storedActivities,
+            records,
+          }}
+          history={{
+            full: historyStart === FULL_HISTORY_FLOOR,
+            reached: nextEnd ? fullDate(addDays(nextEnd, 1)) : null,
+          }}
           gaps={gapGroups.map((group) => ({ source: group.source, days: group._count }))}
         />
       )}

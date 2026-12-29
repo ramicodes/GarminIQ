@@ -21,13 +21,19 @@ const metrics = [
   { key: "bodyBattery", label: "Body battery", unit: "%", color: "#8b3532" },
 ] as const;
 
-const ranges = [7, 30, 90];
+const ranges = [
+  { days: 7, label: "7 days" },
+  { days: 30, label: "30 days" },
+  { days: 90, label: "90 days" },
+  { days: 365, label: "1 year" },
+  { days: Infinity, label: "All" },
+];
 
 export function HealthTrendsExplorer({ data }: { data: HealthTrendPoint[] }) {
   const [metricKey, setMetricKey] = useState<(typeof metrics)[number]["key"]>("hrvMs");
   const [days, setDays] = useState(30);
   const metric = metrics.find((item) => item.key === metricKey)!;
-  const chartData = useMemo(() => data.slice(-days), [data, days]);
+  const chartData = useMemo(() => (days < data.length ? data.slice(-days) : data), [data, days]);
   const values = chartData.map((point) => point[metricKey]).filter((value): value is number => value != null);
   const average = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
   const first = values[0];
@@ -47,8 +53,8 @@ export function HealthTrendsExplorer({ data }: { data: HealthTrendPoint[] }) {
             {metrics.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
           </select>
         </label>
-        <div className="flex items-center gap-1 rounded-lg bg-canvas p-1" aria-label="Trend range">
-          {ranges.map((range) => (
+        <div className="flex flex-wrap items-center gap-1 rounded-lg bg-canvas p-1" aria-label="Trend range">
+          {ranges.map(({ days: range, label }) => (
             <Button
               key={range}
               size="sm"
@@ -57,7 +63,7 @@ export function HealthTrendsExplorer({ data }: { data: HealthTrendPoint[] }) {
               onClick={() => setDays(range)}
               className={days === range ? "bg-teal-soft text-teal hover:bg-teal-soft" : ""}
             >
-              {range} days
+              {label}
             </Button>
           ))}
         </div>
