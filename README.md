@@ -1,4 +1,4 @@
-# Vireo
+# Cadurel
 
 Your training and recovery trends. Formerly GarminIQ; the repository, web address and internal identifiers keep the old name.
 
@@ -25,7 +25,7 @@ Personal health and fitness analytics dashboard. Includes a PostgreSQL/Prisma mo
    npm run dev
    ```
 
-5. Open `/register` to create an app account, then `/sign-in` to return. Dashboard routes require a Vireo account.
+5. Open `/register` to create an app account, then `/sign-in` to return. Dashboard routes require a Cadurel account.
 
 Local development allows registration by default. In production, public registration is closed unless `ALLOW_PUBLIC_REGISTRATION=true` is explicitly set. The API enforces the same gate as the registration page.
 
@@ -35,9 +35,9 @@ To try the seeded sample profile, set `DEMO_USER_PASSWORD` to a unique password 
 
 ## Garmin Personal API connection
 
-Create a key on the Personal API Key page in Garmin Connect account settings. Garmin shows it once and lets you choose 30, 90, 180 or 365 days of validity. Then open **Settings** in Vireo, paste the key and select the same validity.
+Create a key on the Personal API Key page in Garmin Connect account settings. Garmin shows it once and lets you choose 30, 90, 180 or 365 days of validity. Then open **Settings** in Cadurel, paste the key and select the same validity.
 
-- **Storage:** Garmin access tokens last 24 hours and cannot be refreshed, so Vireo stores the API key encrypted with AES-256-GCM and exchanges it for a new token when needed. The key is sent only to Garmin and never logged. Disconnecting deletes the key and token but keeps imported data. You can also revoke the key in Garmin Connect.
+- **Storage:** Garmin access tokens last 24 hours and cannot be refreshed, so Cadurel stores the API key encrypted with AES-256-GCM and exchanges it for a new token when needed. The key is sent only to Garmin and never logged. Disconnecting deletes the key and token but keeps imported data. You can also revoke the key in Garmin Connect.
 - **Daily sync:** `vercel.json` schedules `/api/cron/garmin-sync` at 05:00 UTC (09:00 in Dubai). It needs `CRON_SECRET`. On another host, send a daily `GET` with `Authorization: Bearer <CRON_SECRET>`.
 - **Recent days:** each sync re-reads the last seven days, and reaches back to the last synced day after an absence. **Sync data** runs the same sync on demand.
 - **History:** a new connection imports the past 365 days with the first daily syncs. **Import full history** in Settings works back from today to the oldest data Garmin has, in ranges of up to 28 days with progress saved after each. It ends when Garmin refuses older dates or after two years without readings. Daily sync continues an unfinished import.
@@ -71,7 +71,7 @@ What is encrypted: the Garmin API key and access token are encrypted by the app 
 - **Metric guide:** for each reading, what it is, the newest value, the 7-day average against the person's usual range, the trend, and what the evidence supports. Readiness signals and alerts link to the matching section. Update optional age, height (cm), weight (kg), sex, training background, main goal, and time zone (Asia/Dubai by default), which decides the day that workouts and readings belong to; BMI is derived and is not stored.
 - **Calendar:** browse any stored month and inspect daily activity and health details.
 
-Each view is scoped to the signed-in Vireo user. Seed rows are available for the optional `demo@garminiq.local` sample account.
+Each view is scoped to the signed-in Cadurel user. Seed rows are available for the optional `demo@garminiq.local` sample account.
 
 The Metric guide links current CDC sleep/activity/BMI guidance, MedlinePlus resting-heart-rate reference information, Garmin's Body Battery description, an AASM/Sleep Research Society adult sleep consensus statement, the FDA's pulse-oximeter limitations, and Peter Attia's *Outlive* page as a clearly separated clinician's longevity perspective. It does not infer a universal HRV target or turn Garmin scores into diagnoses or lifespan predictions.
 
