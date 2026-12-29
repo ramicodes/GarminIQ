@@ -64,12 +64,12 @@ What is encrypted: the Garmin API key and access token are encrypted by the app 
 
 ## Dashboard views
 
-- **Overview:** readiness, recent-week summaries, tested patterns, recent sessions, and alerts. See [How insights are calculated](#how-insights-are-calculated).
-- **Activities:** searchable and type-filtered personal activity list.
-- **Health trends:** select HRV, sleep score, resting heart rate, steps, or body battery and a 7, 30 or 90-day, one-year or full range.
-- **Weekly summary:** the last finished Monday-to-Sunday week against the 60 days before it, with training, alerts and a paragraph for the chosen goal. Earlier weeks can be opened. Fixed rules write it; no AI is involved.
-- **Metric guide:** for each reading, what it is, the newest value, the 7-day average against the person's usual range, the trend, and what the evidence supports. Readiness signals and alerts link to the matching section. Update optional age, height (cm), weight (kg), sex, training background, main goal, and time zone (Asia/Dubai by default), which decides the day that workouts and readings belong to; BMI is derived and is not stored.
-- **Calendar:** browse any stored month and inspect daily activity and health details.
+- **Today** (`/dashboard`): readiness with its last 60 days around a ring, recent-week summaries, tested patterns, recent sessions, and alerts. See [How insights are calculated](#how-insights-are-calculated).
+- **Training** (`/dashboard/activities`): training time by sport per week or month, records, runs of similar distance over three years, and a searchable session list. A session opens beside similar sessions and the next morning's readings (`lib/training.ts`).
+- **Trends** (`/dashboard/trends`): HRV, resting heart rate, time asleep, sleep score, steps or stress over 30 days, 90 days, a year or the full history, with the usual range on each day and training below (`lib/trends.ts`).
+- **Weekly** (`/dashboard/weekly`): the last finished Monday-to-Sunday week against the 60 days before it, with training, alerts and a paragraph for the chosen goal. Earlier weeks can be opened. Fixed rules write it; no AI is involved.
+- **Guide** (`/dashboard/metrics`): for each reading, what it is, the newest value, the 7-day average against the person's usual range, the trend, and what the evidence supports. Readiness signals and alerts link to the matching section. Update optional age, height (cm), weight (kg), sex, training background, main goal, and time zone (Asia/Dubai by default), which decides the day that workouts and readings belong to; BMI is derived and is not stored.
+- **Calendar** (`/dashboard/calendar`): any stored month or year, coloured by training or by one reading against the usual range, with a day panel for readings, sessions and alerts (`lib/calendar.ts`). The profile that shapes the Guide is edited in Settings.
 
 Each view is scoped to the signed-in Cadurel user. Seed rows are available for the optional `demo@garminiq.local` sample account.
 

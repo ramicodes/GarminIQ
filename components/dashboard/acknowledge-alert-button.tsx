@@ -33,7 +33,7 @@ export function AcknowledgeAlertButton({ id, title }: { id: string; title: strin
         onClick={acknowledge}
         disabled={pending}
         aria-label={`Acknowledge: ${title}`}
-        className="rounded-md border border-line px-2.5 py-1.5 text-[11px] font-semibold text-teal transition-colors hover:border-teal disabled:opacity-60"
+        className="rounded-md border border-line px-2.5 py-1.5 text-[11px] font-semibold text-primary transition-colors hover:border-primary disabled:opacity-60"
       >
         {pending ? "Saving…" : "Acknowledge"}
       </button>

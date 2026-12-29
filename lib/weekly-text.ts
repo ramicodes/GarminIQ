@@ -34,7 +34,7 @@ export function goalText(summary: WeeklySummary, profile: GuidanceProfile & { ag
     return `Strength work was recorded on ${plural(training.strengthDays, "day")}. CDC recommends muscle-strengthening on 2 or more days a week. Only workouts whose Garmin type mentions strength, weights or resistance are counted.`;
   }
   if (profile.goal === "sleep") {
-    if (profile.ageYears === null) return "Add your age in the Metric guide to compare your nights with the recommendation for your age.";
+    if (profile.ageYears === null) return "Add your age in Settings to compare your nights with the recommendation for your age.";
     if (!shortNights) return "No nights were recorded this week, so there is nothing to compare with the recommendation for your age.";
     return shortNights.nights === 0
       ? `Every recorded night reached ${hours(shortNights.minimumMinutes)}, the minimum recommended for your age.`

@@ -1,61 +1,39 @@
 import { getServerSession } from "next-auth";
 import { TrainingCalendar } from "@/components/dashboard/training-calendar";
 import { authOptions } from "@/lib/auth";
-import { dateToKey, DEFAULT_TIME_ZONE, localDateKey } from "@/lib/dates";
+import { chooseDay } from "@/lib/calendar";
+import { dateToKey, DEFAULT_TIME_ZONE } from "@/lib/dates";
+import { loadHistory } from "@/lib/history-data";
 import { getPrisma } from "@/lib/prisma";
+import { sportOf } from "@/lib/training";
+import { buildTrendData } from "@/lib/trends";
 
 export const dynamic = "force-dynamic";
 
-export default async function CalendarPage() {
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ d?: string | string[] }> }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return null;
-  const user = await getPrisma().user.findUnique({
-    where: { id: session.user.id },
-    select: { timeZone: true },
-  });
-  const timeZone = user?.timeZone ?? DEFAULT_TIME_ZONE;
-  const today = localDateKey(new Date(), timeZone);
-
-  const [metrics, activities] = await Promise.all([
-    getPrisma().dailyMetric.findMany({
-      where: { userId: session.user.id },
-      orderBy: { date: "asc" },
-      select: { date: true, steps: true, sleepScore: true },
-    }),
-    getPrisma().activity.findMany({
-      where: { userId: session.user.id },
-      orderBy: { startedAt: "asc" },
-      select: { id: true, activityType: true, startedAt: true, durationSeconds: true },
-    }),
+  const database = getPrisma();
+  const userId = session.user.id;
+  const user = await database.user.findUnique({ where: { id: userId }, select: { timeZone: true, alertsCheckedThrough: true } });
+  const [{ today, firstDay, days, sessions, training }, alerts, { d }] = await Promise.all([
+    loadHistory(database, userId, user?.timeZone ?? DEFAULT_TIME_ZONE),
+    database.anomalyAlert.findMany({ where: { userId }, select: { id: true, date: true, title: true } }),
+    searchParams,
   ]);
-  const byDate = new Map<string, {
-    date: string;
-    steps: number | null;
-    sleepScore: number | null;
-    activities: Array<{ id: string; activityType: string; durationSeconds: number }>;
-  }>();
-  for (const metric of metrics) {
-    const date = dateToKey(metric.date);
-    byDate.set(date, { date, steps: metric.steps, sleepScore: metric.sleepScore, activities: [] });
-  }
-  for (const activity of activities) {
-    const date = localDateKey(activity.startedAt, timeZone);
-    const entry = byDate.get(date) ?? { date, steps: null, sleepScore: null, activities: [] };
-    entry.activities.push({
-      id: activity.id,
-      activityType: activity.activityType,
-      durationSeconds: activity.durationSeconds,
-    });
-    byDate.set(date, entry);
-  }
-
+  const chosen = chooseDay(d, firstDay, today);
   return (
-    <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Calendar</h1>
-        <p className="mt-1 text-sm text-muted">Browse training and daily health readings by date.</p>
-      </div>
-      <TrainingCalendar today={today} entries={[...byDate.values()]} />
-    </div>
+    <TrainingCalendar
+      key={chosen ?? "today"}
+      today={today}
+      firstDay={firstDay}
+      initialDay={chosen ?? today}
+      data={buildTrendData(days, training)}
+      alerts={alerts.map(({ id, date, title }) => ({ id, title, date: dateToKey(date) }))}
+      alertsCheckedThrough={user?.alertsCheckedThrough ? dateToKey(user.alertsCheckedThrough) : null}
+      sessions={sessions.map(({ id, day, time, activityType, durationSeconds, distanceMeters }) => ({
+        id, day, time, type: activityType, sport: sportOf(activityType), minutes: durationSeconds / 60, km: distanceMeters ? distanceMeters / 1000 : null,
+      }))}
+    />
   );
 }

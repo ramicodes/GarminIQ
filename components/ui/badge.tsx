@@ -6,8 +6,8 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 const variants = {
-  default: "border-transparent bg-teal text-white",
-  secondary: "border-transparent bg-teal-soft text-teal",
+  default: "border-transparent bg-primary text-on-primary",
+  secondary: "border-transparent bg-primary-soft text-primary",
   outline: "border-line text-muted",
 };
 

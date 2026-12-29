@@ -38,6 +38,13 @@ export interface Relationship {
   interval: [number, number] | null;
   /** Typical outcome after the highest quarter of days minus the lowest quarter, in the outcome's unit. */
   difference: number | null;
+  /** Typical outcome in the lowest quarter, middle half and highest quarter of days, against the month around each. */
+  groups: [OutcomeGroup, OutcomeGroup, OutcomeGroup] | null;
+}
+
+export interface OutcomeGroup {
+  value: number;
+  days: number;
 }
 
 /** Removes the local month's typical level from each value. */
@@ -102,12 +109,16 @@ function effectivePairs(positions: readonly number[], x: readonly number[], y: r
   return Math.min(x.length, x.length / Math.max(inflation, 1));
 }
 
-function quarterDifference(x: readonly number[], y: readonly number[]): number | null {
+function outcomeGroups(x: readonly number[], y: readonly number[]): Relationship["groups"] {
   const sorted = [...x].sort((a, b) => a - b);
   const lower = sorted[Math.floor((sorted.length - 1) * 0.25)];
   const upper = sorted[Math.ceil((sorted.length - 1) * 0.75)];
   if (lower === upper) return null;
-  return median(y.filter((_, index) => x[index] >= upper)) - median(y.filter((_, index) => x[index] <= lower));
+  const group = (belongs: (value: number) => boolean): OutcomeGroup => {
+    const values = y.filter((_, index) => belongs(x[index]));
+    return { value: values.length ? median(values) : 0, days: values.length };
+  };
+  return [group((value) => value <= lower), group((value) => value > lower && value < upper), group((value) => value >= upper)];
 }
 
 function testQuestion(days: readonly DayRecord[], question: Question): Relationship {
@@ -133,7 +144,7 @@ function testQuestion(days: readonly DayRecord[], question: Question): Relations
   const correlation = x.length < MIN_PAIRS ? null : pearson(rankedX, rankedY);
   const effective = correlation === null ? 0 : effectivePairs(positions, rankedX, rankedY);
   if (correlation === null || effective < 10) {
-    return { ...base, verdict: "not-enough-data", correlation: null, interval: null, difference: null };
+    return { ...base, verdict: "not-enough-data", correlation: null, interval: null, difference: null, groups: null };
   }
   // Fisher interval with the usual 1.06 variance factor for rank correlations.
   const center = Math.atanh(Math.max(-0.999, Math.min(0.999, correlation)));
@@ -141,12 +152,14 @@ function testQuestion(days: readonly DayRecord[], question: Question): Relations
   const interval: [number, number] = [Math.tanh(center - margin), Math.tanh(center + margin)];
   const clear = interval[0] > 0 || interval[1] < 0;
   const size = Math.abs(correlation);
+  const groups = outcomeGroups(x, y);
   return {
     ...base,
     verdict: !clear ? "no-clear-link" : size >= 0.5 ? "strong" : size >= 0.3 ? "moderate" : "weak",
     correlation,
     interval,
-    difference: quarterDifference(x, y),
+    difference: groups && groups[2].value - groups[0].value,
+    groups,
   };
 }
 

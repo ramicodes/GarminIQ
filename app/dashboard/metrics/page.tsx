@@ -33,8 +33,6 @@ export default async function MetricGuidePage() {
         weightKg: profile?.weightKg ?? null,
         ...readGuidanceProfile(profile),
       }}
-      timeZone={timeZone}
-      timeZones={[...new Set([timeZone, "UTC", ...Intl.supportedValuesOf("timeZone")])].sort()}
       today={today}
       signals={signals}
     />

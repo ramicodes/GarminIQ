@@ -11,8 +11,8 @@ import { APP_NAME } from "@/lib/site";
 
 const LABELS: Record<(typeof RETENTION_DAYS)[number], string> = { 90: "90 days", 180: "180 days", 365: "1 year" };
 const NO_LIMIT = "none";
-const DANGER_BUTTON = "bg-danger text-white hover:bg-danger/90";
-const FIELD = "h-10 w-full rounded-lg border border-line bg-white px-3 text-sm outline-none focus:border-teal focus:ring-2 focus:ring-teal/20";
+const DANGER_BUTTON = "bg-danger text-surface hover:bg-danger/90";
+const FIELD = "h-10 w-full rounded-control border border-line bg-surface px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
 
 const plural = (count: number, one: string, many: string) => `${count.toLocaleString("en")} ${count === 1 ? one : many}`;
 const describe = ({ days, activities }: ExpiredData) =>
@@ -20,8 +20,8 @@ const describe = ({ days, activities }: ExpiredData) =>
 
 export function DataControls({ retentionDays, signUpsOpen }: { retentionDays: RetentionDays; signUpsOpen: boolean }) {
   return (
-    <section className="mt-5 rounded-xl border border-line bg-white p-5 shadow-card sm:p-6">
-      <h2 className="text-base font-semibold">Your data</h2>
+    <section className="mt-5 panel p-5 sm:p-8">
+      <h2 className="text-xl font-semibold tracking-tight">Your data</h2>
       <Retention saved={retentionDays} />
       <div className="mt-6 border-t border-line pt-5">
         <h3 className="text-sm font-semibold">Download your data</h3>
@@ -30,7 +30,7 @@ export function DataControls({ retentionDays, signUpsOpen }: { retentionDays: Re
         </p>
         <a
           href="/api/data/export"
-          className="mt-3 inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-white px-4 text-sm font-medium transition-colors hover:bg-canvas"
+          className="mt-3 inline-flex h-10 items-center gap-2 rounded-control border border-line bg-surface px-4 text-sm font-medium transition-colors hover:bg-canvas"
         >
           <Download size={15} /> Download my data
         </a>
@@ -120,7 +120,7 @@ function Retention({ saved }: { saved: RetentionDays }) {
         With a time limit, older health data, activities, alerts and Garmin records are deleted once a day. Your profile is kept. Baselines use the last 60 days, and tested patterns use up to a year.
       </p>
       {question ? (
-        <div role="alert" className="mt-3 rounded-lg bg-danger-soft p-3.5 text-sm leading-6 text-danger">
+        <div role="alert" className="mt-3 rounded-control bg-danger-soft p-3.5 text-sm leading-6 text-danger">
           <p>
             This permanently deletes {describe(question.wouldDelete)} from before {formatDateKey(question.cutoff, { dateStyle: "medium" })}. Garmin may no longer have all of it.
           </p>
@@ -132,8 +132,8 @@ function Retention({ saved }: { saved: RetentionDays }) {
       ) : (
         <Button className="mt-3" disabled={pending || choice === current} onClick={() => save(false)}>{pending ? "Saving…" : "Save"}</Button>
       )}
-      {message && <p role="status" className="mt-3 rounded-lg bg-teal-soft px-3 py-2 text-sm text-teal">{message}</p>}
-      {error && <p role="alert" className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
+      {message && <p role="status" className="mt-3 rounded-control bg-primary-soft px-3 py-2 text-sm text-primary">{message}</p>}
+      {error && <p role="alert" className="mt-3 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
     </div>
   );
 }
@@ -176,7 +176,7 @@ function Deletion({ scope, title, details }: { scope: "imported" | "account"; ti
   }
 
   return (
-    <div className="mt-4 rounded-lg border border-line bg-canvas p-3.5">
+    <div className="mt-4 rounded-control border border-line bg-canvas p-3.5">
       <p className="text-sm font-semibold">{title}</p>
       <p className="mt-1 text-sm leading-6 text-muted">{details}</p>
       {open ? (
@@ -195,8 +195,8 @@ function Deletion({ scope, title, details }: { scope: "imported" | "account"; ti
       ) : !message && (
         <Button variant="outline" className="mt-3 text-danger" onClick={() => setOpen(true)}>{title}…</Button>
       )}
-      {message && <p role="status" className="mt-3 rounded-lg bg-teal-soft px-3 py-2 text-sm text-teal">{message}</p>}
-      {error && <p role="alert" className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
+      {message && <p role="status" className="mt-3 rounded-control bg-primary-soft px-3 py-2 text-sm text-primary">{message}</p>}
+      {error && <p role="alert" className="mt-3 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
     </div>
   );
 }

@@ -80,8 +80,8 @@ export function GarminSyncStatus({
   }
 
   return (
-    <section className="mt-5 rounded-xl border border-line bg-white p-5 shadow-card sm:p-6">
-      <h2 className="text-base font-semibold">Sync status</h2>
+    <section className="mt-5 panel p-5 sm:p-8">
+      <h2 className="text-xl font-semibold tracking-tight">Sync status</h2>
       <dl className="mt-4 grid gap-3 sm:grid-cols-2">
         <Item label="Last successful sync" value={lastSync ?? "Not synced yet"} />
         <Item label="API key expires" value={keyExpiry ?? "Unknown"} />
@@ -131,14 +131,14 @@ export function GarminSyncStatus({
           {retentionDays === null ? "Works back to the oldest data Garmin still has, which can take several minutes." : "Works back to the oldest day you chose to keep."} Progress is saved, and daily sync continues it if you leave.
         </p>
       </div>
-      {error && <p role="alert" className="mt-4 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
+      {error && <p role="alert" className="mt-4 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
     </section>
   );
 }
 
 function Item({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-line bg-canvas p-3.5">
+    <div className="rounded-control border border-line bg-canvas p-3.5">
       <dt className="text-xs text-muted">{label}</dt>
       <dd className="mt-1 text-sm font-semibold">{value}</dd>
     </div>

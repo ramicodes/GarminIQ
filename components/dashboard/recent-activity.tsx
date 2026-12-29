@@ -11,20 +11,20 @@ export interface RecentActivityItem {
 
 export function RecentActivity({ activities, timeZone }: { activities: RecentActivityItem[]; timeZone: string }) {
   return (
-    <section className="rounded-xl border border-line bg-white p-5 shadow-card sm:p-6">
+    <section className="panel p-5 sm:p-6">
       <div className="flex items-center justify-between">
         <div>
           <div className="text-xs font-medium text-muted">TRAINING LOG</div>
           <h2 className="mt-2 text-lg font-semibold tracking-tight">Recent activity</h2>
         </div>
-        <a href="/dashboard/activities" className="grid size-9 place-items-center rounded-lg border border-line text-muted transition-colors hover:bg-teal-soft hover:text-teal" aria-label="View all activities">
+        <a href="/dashboard/activities" className="grid size-9 place-items-center rounded-control border border-line text-muted transition-colors hover:bg-primary-soft hover:text-primary" aria-label="View all activities">
           <ArrowUpRight size={16} />
         </a>
       </div>
       <div className="mt-4 divide-y divide-line">
         {activities.length ? activities.map((activity) => (
           <div key={activity.id} className="flex items-center gap-3 py-3.5 first:pt-1">
-            <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-teal-soft text-teal">
+            <div className="grid size-10 shrink-0 place-items-center rounded-control bg-primary-soft text-primary">
               <Activity size={18} />
             </div>
             <div className="min-w-0 flex-1">

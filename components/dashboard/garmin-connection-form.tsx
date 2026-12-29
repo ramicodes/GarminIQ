@@ -72,18 +72,18 @@ export function GarminConnectionForm({
   }
 
   return (
-    <section className="rounded-xl border border-line bg-white p-5 shadow-card sm:p-6">
+    <section className="panel p-5 sm:p-8">
       <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-teal-soft text-teal"><Watch size={19} /></span>
+        <span className="grid size-10 shrink-0 place-items-center rounded-control bg-primary-soft text-primary"><Watch size={19} /></span>
         <div>
-          <h2 className="text-base font-semibold">Garmin Personal API</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Garmin Personal API</h2>
           <p className="mt-1 text-sm leading-5 text-muted">
             Connect a Garmin-issued Personal API key to this {APP_NAME} account.
           </p>
         </div>
       </div>
-      <div className={`mt-5 flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm ${
-        isConnected ? "bg-teal-soft text-teal" : "bg-canvas text-muted"
+      <div className={`mt-5 flex items-center gap-2 rounded-control px-3 py-2.5 text-sm ${
+        isConnected ? "bg-primary-soft text-primary" : "bg-canvas text-muted"
       }`}>
         {isConnected ? <CheckCircle2 size={16} /> : <Watch size={16} />}
         <span className="font-medium">{isConnected ? "Connected" : "Not connected"}</span>
@@ -99,10 +99,10 @@ export function GarminConnectionForm({
               type={showKey ? "text" : "password"}
               autoComplete="off"
               maxLength={4096}
-              className="h-10 w-full rounded-lg border border-line px-3 pr-11 text-sm outline-none focus:border-teal focus:ring-2 focus:ring-teal/20"
+              className="h-10 w-full rounded-control border border-line px-3 pr-11 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               placeholder="Paste your Garmin-issued API key"
             />
-            <button type="button" onClick={() => setShowKey((value) => !value)} aria-label={showKey ? "Hide API key" : "Show API key"} className="absolute inset-y-0 right-0 grid w-10 place-items-center text-muted hover:text-teal">
+            <button type="button" onClick={() => setShowKey((value) => !value)} aria-label={showKey ? "Hide API key" : "Show API key"} className="absolute inset-y-0 right-0 grid w-10 place-items-center text-muted hover:text-primary">
               {showKey ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
           </span>
@@ -113,7 +113,7 @@ export function GarminConnectionForm({
             name="validityDays"
             required
             defaultValue=""
-            className="mt-1.5 h-10 w-full rounded-lg border border-line bg-white px-3 text-sm outline-none focus:border-teal focus:ring-2 focus:ring-teal/20"
+            className="mt-1.5 h-10 w-full rounded-control border border-line bg-surface px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
           >
             <option value="" disabled>Choose the expiration you picked in Garmin</option>
             {KEY_VALIDITY_DAYS.map((days) => <option key={days} value={days}>{days === 365 ? "1 year" : `${days} days`}</option>)}
@@ -128,11 +128,11 @@ export function GarminConnectionForm({
         </div>
       </form>
 
-      {message && <p role="status" className="mt-4 rounded-lg bg-teal-soft px-3 py-2 text-sm text-teal">{message}</p>}
-      {error && <p role="alert" className="mt-4 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
+      {message && <p role="status" className="mt-4 rounded-control bg-primary-soft px-3 py-2 text-sm text-primary">{message}</p>}
+      {error && <p role="alert" className="mt-4 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
       <div className="mt-5 border-t border-line pt-4 text-xs leading-5 text-muted">
         <p>To create a key, open the Personal API Key page in Garmin Connect account settings. Garmin shows the key only once.</p>
-        <a href="https://developer.garmin.com/gc-developer-program/" target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-teal hover:underline">
+        <a href="https://developer.garmin.com/gc-developer-program/" target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-primary hover:underline">
           Garmin Developer Program documentation
         </a>
       </div>

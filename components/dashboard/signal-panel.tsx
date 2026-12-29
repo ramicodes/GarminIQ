@@ -1,3 +1,5 @@
+import { SIGNAL_MOODS } from "@/components/dashboard/day-readings";
+import { RangeBar, SIGNAL_TEXT } from "@/components/visual/range-bar";
 import { formatDateKey } from "@/lib/dates";
 import { CHART_WEEKS, formatGuideValue, formatUsualRange, GUIDE_SIGNALS, type Shift, type SignalContext } from "@/lib/guide";
 
@@ -22,20 +24,23 @@ export function SignalPanel({ signal, today, titled }: { signal: SignalContext; 
   const { key, latest, week, usual, comparison, comparable } = signal;
   const trend = trendText(signal);
   return (
-    <div className="rounded-lg bg-canvas px-3 py-3 text-ink">
+    <div className="rounded-2xl bg-canvas/60 px-5 py-4 text-ink">
       {titled && <div className="mb-1 text-xs font-semibold">{GUIDE_SIGNALS[key].label}</div>}
       {latest ? (
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <span className="text-lg font-semibold tabular-nums">{formatGuideValue(latest.value, key)}</span>
-          <span className="text-[11px] text-muted">{latest.date === today ? "Today" : formatDateKey(latest.date)}</span>
+          <span className="text-3xl font-semibold tabular-nums tracking-tight">{formatGuideValue(latest.value, key)}</span>
+          <span className="text-xs text-muted">{latest.date === today ? "Today" : formatDateKey(latest.date)}</span>
         </div>
       ) : <div className="text-sm font-semibold">No reading in the past week</div>}
       {comparable && (
         <>
-          <p className="mt-1 text-xs font-medium leading-5">
+          <p className="mt-1 text-sm font-medium leading-6">
             {comparison ? `${comparisonText[comparison]} this week` : usual ? "Too few readings this week to compare" : "Learning your usual range"}
           </p>
-          <dl className="mt-1 space-y-0.5 text-[11px] leading-5 text-muted">
+          {usual && week && (
+            <div className="my-3"><RangeBar value={week.value} low={usual.low} high={Math.min(usual.high, GUIDE_SIGNALS[key].plausible[1])} color={SIGNAL_MOODS[key]} label={`7-day average ${formatGuideValue(week.value, key)}, usual range ${formatUsualRange(usual, key)}`} /></div>
+          )}
+          <dl className="mt-1 space-y-0.5 text-xs leading-5 text-muted">
             {week && (
               <div className="flex justify-between gap-3">
                 <dt>7-day average</dt>
@@ -50,7 +55,7 @@ export function SignalPanel({ signal, today, titled }: { signal: SignalContext; 
             )}
           </dl>
           <WeeklyLine signal={signal} />
-          {trend && <p className="mt-1 text-[11px] leading-5 text-muted">{trend}</p>}
+          {trend && <p className="mt-1 text-xs leading-5 text-muted">{trend}</p>}
         </>
       )}
     </div>
@@ -74,7 +79,7 @@ function WeeklyLine({ signal }: { signal: SignalContext }) {
     <svg
       viewBox="-3 0 206 36"
       preserveAspectRatio="none"
-      className="mt-2 h-9 w-full text-teal"
+      className={`mt-4 h-16 w-full ${SIGNAL_TEXT[SIGNAL_MOODS[signal.key]]}`}
       role="img"
       aria-label={`Weekly averages over the past ${CHART_WEEKS} weeks, from ${formatGuideValue(min, signal.key)} to ${formatGuideValue(min + range, signal.key)}`}
     >
@@ -85,7 +90,7 @@ function WeeklyLine({ signal }: { signal: SignalContext }) {
           points={(points.length > 1 ? points : [points[0], points[0]]).join(" ")}
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.75"
+          strokeWidth="2.5"
           strokeLinejoin="round"
           strokeLinecap="round"
           vectorEffect="non-scaling-stroke"

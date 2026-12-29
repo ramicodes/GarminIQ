@@ -3,11 +3,56 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: dark;
+  --canvas: 9 10 22;
+  --surface: 22 25 43;
+  --ink: 242 243 250;
+  --muted: 173 178 204;
+  --line: 47 52 82;
+  --primary: 150 143 255;
+  --primary-soft: 38 36 82;
+  --primary-mid: 74 69 160;
+  --primary-border: 74 70 140;
+  --on-primary: 12 14 26;
+  /* Each signal keeps its colour everywhere. A colour never means good or bad. */
+  --ready: 45 212 191;
+  --sleep: 167 139 250;
+  --heart: 251 113 133;
+  --move: 251 191 36;
+  --walk: 56 189 248;
+  --info: 147 197 253;
+  --info-soft: 24 45 77;
+  --warning: 252 211 120;
+  --warning-soft: 66 48 16;
+  --danger: 255 160 158;
+  --danger-soft: 77 28 34;
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 20px 50px -24px rgb(0 0 0 / 0.7);
+}
+
+:root[data-theme="light"] {
   color-scheme: light;
-  background: #f1f4f4;
-  color: #182526;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
+  --canvas: 247 247 251;
+  --surface: 255 255 255;
+  --ink: 18 20 43;
+  --muted: 82 86 112;
+  --line: 224 226 240;
+  --primary: 79 70 229;
+  --primary-soft: 238 237 254;
+  --primary-mid: 199 196 250;
+  --primary-border: 208 205 250;
+  --on-primary: 255 255 255;
+  --ready: 13 148 136;
+  --sleep: 124 58 237;
+  --heart: 219 39 119;
+  --move: 199 119 0;
+  --walk: 2 132 199;
+  --info: 40 95 134;
+  --info-soft: 234 242 248;
+  --warning: 118 80 15;
+  --warning-soft: 255 243 220;
+  --danger: 160 45 45;
+  --danger-soft: 252 235 235;
+  --shadow-card: 0 1px 2px rgb(18 20 43 / 0.05), 0 18px 40px -22px rgb(18 20 43 / 0.22);
 }
 
 * {
@@ -17,8 +62,9 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: #f1f4f4;
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: rgb(var(--canvas));
+  color: rgb(var(--ink));
+  text-rendering: optimizeLegibility;
 }
 
 button,
@@ -26,8 +72,62 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 
-button:focus-visible,
-a:focus-visible {
-  outline: 2px solid #086b68;
+:focus-visible {
+  outline: 2px solid rgb(var(--primary));
   outline-offset: 2px;
+}
+
+@layer components {
+  /* Slightly see-through, so the moving background gives every panel depth without hurting legibility. */
+  .panel {
+    @apply rounded-card border border-line/70 bg-surface/85 shadow-card;
+  }
+  .lift {
+    @apply transition-transform duration-200 hover:-translate-y-0.5;
+  }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(18px); }
+}
+@keyframes bar-in {
+  from { transform: scaleY(0); }
+}
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.4); }
+}
+.rise { animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.bar-in { animation: bar-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-box: fill-box; transform-origin: bottom; }
+.pop { animation: pop 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-box: fill-box; transform-origin: center; }
+
+/* The detail sheet: from the right on a computer, from the bottom on a phone. */
+dialog.sheet {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(480px, 100vw);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  overflow-y: auto;
+  background: rgb(var(--surface));
+  color: rgb(var(--ink));
+}
+dialog.sheet[open] { animation: slide 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+dialog.sheet::backdrop { background: rgb(4 5 14 / 0.6); }
+@keyframes slide {
+  from { opacity: 0; transform: translateX(60px); }
+}
+@media (max-width: 640px) {
+  dialog.sheet { inset: auto 0 0 0; width: 100vw; height: auto; max-height: 88dvh; border-radius: 28px 28px 0 0; }
+  @keyframes slide { from { opacity: 0; transform: translateY(80px); } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }
