@@ -3,13 +3,12 @@
 import { X, ZoomOut } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
-import { Area, Bar, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import dynamic from "next/dynamic";
 import { useMood } from "@/components/visual/backdrop";
 import { DayReadings, TREND_MOODS } from "@/components/dashboard/day-readings";
 import { addDays, dateFromKey, formatDateKey } from "@/lib/dates";
 import { formatGuideValue, GUIDE_SIGNALS, guideLink, type Shift } from "@/lib/guide";
-import { standing, STANDING_TEXT } from "@/lib/today";
-import { comparePeriods, TREND_KEYS, TREND_RANGES, trendPoints, type TrendData, type TrendKey, type TrendPoint } from "@/lib/trends";
+import { comparePeriods, TREND_KEYS, TREND_RANGES, trendPoints, type TrendData, type TrendKey } from "@/lib/trends";
 
 export interface WeekVerdict {
   week: number | null;
@@ -17,12 +16,10 @@ export interface WeekVerdict {
   comparison: Shift | null;
 }
 
-/** Shared by both charts so that a day sits at the same place in each. */
-const AXIS_PADDING = { left: 8, right: 8 };
+/** The drawing library is large, so the rest of the page starts without waiting for it. */
+const TrendCharts = dynamic(() => import("@/components/dashboard/trend-charts"), { ssr: false });
 const MIN_ZOOM_DAYS = 7;
 const lowerLabel = (key: TrendKey) => (key === "hrvMs" ? "HRV" : GUIDE_SIGNALS[key].label.toLowerCase());
-const minutesText = (value: number) => (value < 60 ? `${Math.round(value)} min` : formatGuideValue(value, "sleepDurationMin"));
-const longDate = (key: string) => formatDateKey(key, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 
 export function HealthTrendsExplorer({ data, verdicts, initialMeasure, initialRange }: {
   data: TrendData;
@@ -132,56 +129,15 @@ export function HealthTrendsExplorer({ data, verdicts, initialMeasure, initialRa
 
         {hasReadings ? (
           <>
-            <div className="mt-6 h-[300px] w-full select-none sm:h-[400px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart
-                  data={points}
-                  syncId="trend"
-                  margin={{ top: 8, right: 4, bottom: 0, left: 0 }}
-                  className="cursor-crosshair"
-                  onMouseDown={(state) => { if (state?.activeLabel) setDrag([state.activeLabel, state.activeLabel]); }}
-                  onMouseMove={(state) => { if (drag && state?.activeLabel && state.activeLabel !== drag[1]) setDrag([drag[0], state.activeLabel]); }}
-                  onMouseUp={finishDrag}
-                  onMouseLeave={() => setDrag(null)}
-                >
-                  <defs>
-                    <linearGradient id="usual" x1="0" x2="0" y1="0" y2="1">
-                      <stop offset="0" stopColor={color} stopOpacity="0.26" />
-                      <stop offset="1" stopColor={color} stopOpacity="0.1" />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid stroke="rgb(var(--line))" strokeOpacity={0.6} vertical={false} />
-                  <XAxis dataKey="from" tickFormatter={tick} tickLine={false} axisLine={false} tick={{ fill: "rgb(var(--muted))", fontSize: 12 }} minTickGap={44} scale="point" padding={AXIS_PADDING} />
-                  <YAxis
-                    domain={domain}
-                    tickFormatter={(value: number) => (measure === "steps" ? `${Math.round(value / 1000)}k` : measure === "sleepDurationMin" ? `${(value / 60).toFixed(1)}h` : String(Math.round(value)))}
-                    tickLine={false}
-                    axisLine={false}
-                    tick={{ fill: "rgb(var(--muted))", fontSize: 12 }}
-                    width={42}
-                    tickCount={5}
-                  />
-                  <Tooltip cursor={{ stroke: "rgb(var(--ink))", strokeOpacity: 0.45 }} content={<PointTooltip measure={measure} weekly={weekly} />} />
-                  <Area dataKey="band" type="monotone" stroke="none" fill="url(#usual)" isAnimationActive={false} activeDot={false} />
-                  {!weekly && (
-                    <Line dataKey="value" stroke="none" dot={{ r: points.length > 120 ? 1.8 : 3, fill: color, fillOpacity: 0.55, stroke: "none" }} activeDot={{ r: 6, fill: color, stroke: "rgb(var(--surface))", strokeWidth: 3 }} isAnimationActive={false} />
-                  )}
-                  <Line dataKey="average" type="monotone" stroke={color} strokeWidth={3} strokeLinecap="round" dot={false} activeDot={weekly ? { r: 6, fill: color, stroke: "rgb(var(--surface))", strokeWidth: 3 } : false} animationDuration={700} />
-                  {selected && <ReferenceLine x={points.find((point) => point.from <= selected && point.to >= selected)?.from} stroke="rgb(var(--ink))" strokeWidth={1.5} />}
-                  {drag && drag[0] !== drag[1] && <ReferenceArea x1={drag[0]} x2={drag[1]} fill="rgb(var(--primary))" fillOpacity={0.25} />}
-                </ComposedChart>
-              </ResponsiveContainer>
-            </div>
-            <div className="mt-3 text-xs font-medium text-muted">Training{weekly ? " per week" : ""}</div>
-            <div className="h-[72px] w-full" aria-hidden="true">
-              <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={points} syncId="trend" margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
-                  <XAxis dataKey="from" hide scale="point" padding={AXIS_PADDING} />
-                  <YAxis width={42} tick={false} tickLine={false} axisLine={false} />
-                  <Tooltip cursor={{ fill: "rgb(var(--ink))", fillOpacity: 0.12 }} content={() => null} />
-                  <Bar dataKey="trainingMinutes" fill="rgb(var(--move))" radius={[3, 3, 0, 0]} barSize={points.length > 120 ? 2 : points.length > 60 ? 6 : 12} isAnimationActive={false} />
-                </ComposedChart>
-              </ResponsiveContainer>
+            {/* The same height as the charts, so nothing moves when they arrive. */}
+            <div className="mt-6 min-h-[400px] sm:min-h-[500px]">
+              <TrendCharts
+                measure={measure} points={points} weekly={weekly} domain={domain} color={color} tick={tick} selected={selected} drag={drag}
+                onDragStart={(day) => setDrag([day, day])}
+                onDragMove={(day) => drag && day !== drag[1] && setDrag([drag[0], day])}
+                onDragEnd={finishDrag}
+                onDragCancel={() => setDrag(null)}
+              />
             </div>
             <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted">
               <li className="flex items-center gap-2"><span className="h-3 w-5 rounded-sm" style={{ background: color, opacity: 0.25 }} /> Your usual range at the time</li>
@@ -203,7 +159,7 @@ export function HealthTrendsExplorer({ data, verdicts, initialMeasure, initialRa
         <section aria-live="polite" className="rise panel p-5 sm:p-8">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-2xl font-semibold tracking-tight">{longDate(selected)}</h2>
+              <h2 className="text-2xl font-semibold tracking-tight">{formatDateKey(selected, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</h2>
               <Link href={`/dashboard/calendar?d=${selected}`} className="mt-1 inline-block text-sm font-semibold text-primary hover:underline">Open this day in the calendar</Link>
             </div>
             <button type="button" aria-label="Close day details" onClick={() => setSelected(null)} className="grid size-10 place-items-center rounded-full text-muted hover:bg-primary-soft hover:text-ink"><X size={18} /></button>
@@ -267,21 +223,5 @@ function MeasureCard({ measure, data, from, to, selected, onSelect }: {
         <path d={path} fill="none" stroke={`rgb(var(--${TREND_MOODS[measure]}))`} strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </svg>
     </button>
-  );
-}
-
-function PointTooltip({ active, payload, measure, weekly }: { active?: boolean; payload?: Array<{ payload: TrendPoint }>; measure: TrendKey; weekly: boolean }) {
-  const point = payload?.[0]?.payload;
-  if (!active || !point) return null;
-  const { value, average, band, trainingMinutes } = point;
-  return (
-    <div className="rounded-2xl border border-line bg-surface px-4 py-3 text-xs text-muted shadow-card">
-      <div>{weekly ? `Week to ${longDate(point.to)}` : longDate(point.from)}</div>
-      <div className="mt-1 text-xl font-semibold tabular-nums text-ink">{value === null ? "No reading" : formatGuideValue(value, measure)}</div>
-      {value !== null && band && <div className="font-medium text-ink">{STANDING_TEXT[standing(value, ...band)]}</div>}
-      {band && <div className="mt-1 tabular-nums">Usual {formatGuideValue(band[0], measure)} to {formatGuideValue(band[1], measure)}</div>}
-      {!weekly && average !== null && <div className="tabular-nums">7-day average {formatGuideValue(average, measure)}</div>}
-      {trainingMinutes ? <div className="tabular-nums">Training {minutesText(trainingMinutes)}</div> : null}
-    </div>
   );
 }
