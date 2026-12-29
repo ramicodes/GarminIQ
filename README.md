@@ -45,6 +45,10 @@ Create a key on the Personal API Key page in Garmin Connect account settings. Ga
 
 To check the requests against your own account without a database, run `GARMIN_API_KEY=... npm run garmin:check`. It prints field names, counts and dates without sleep or HRV, never readings or credentials.
 
+## Public pages
+
+`/` describes the app to visitors and sends signed-in users to the dashboard. `/privacy` holds the privacy policy. It returns 404 in production, and nothing links to it, until every value in `POLICY_FACTS` in `lib/site.ts` is filled in; in development it shows the gaps highlighted. The name on both pages comes from `APP_NAME` in the same file. Update the policy whenever the app stores new data or shares it with another provider.
+
 ## Dashboard views
 
 - **Overview:** readiness, recent-week summaries, tested patterns, recent sessions, and alerts. See [How insights are calculated](#how-insights-are-calculated).

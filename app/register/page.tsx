@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { AuthForm } from "@/components/auth/auth-form";
@@ -11,7 +12,7 @@ export default async function RegisterPage() {
     return (
       <main className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10">
         <section className="w-full max-w-[420px] rounded-xl border border-line bg-white p-7 shadow-card sm:p-9">
-          <a href="/sign-in" className="text-sm font-bold text-ink">GarminIQ</a>
+          <Link href="/" className="text-sm font-bold text-ink">GarminIQ</Link>
           <h1 className="mt-8 text-2xl font-semibold tracking-tight">Registration is closed</h1>
           <p className="mt-2 text-sm leading-6 text-muted">
             New accounts are not being accepted right now. If you already have an account, sign in to continue.
