@@ -9,6 +9,7 @@ import {
   type ProfileField,
   type UserProfileInput,
 } from "@/lib/profile";
+import { APP_NAME } from "@/lib/site";
 
 type ProfileDraft = Record<ProfileField, string>;
 type FieldErrors = Partial<Record<ProfileField, string>>;
@@ -82,7 +83,7 @@ export function ProfileEditor({
       setMessage("Profile saved. Your metric context has been updated.");
       router.refresh();
     } catch {
-      setRequestError("Could not reach GarminIQ. Check your connection and try again.");
+      setRequestError(`Could not reach ${APP_NAME}. Check your connection and try again.`);
     } finally {
       setPending(false);
     }
@@ -94,7 +95,7 @@ export function ProfileEditor({
     <section className="rounded-xl border border-line bg-white p-5 shadow-card sm:p-6">
       <h2 className="text-base font-semibold">Your context</h2>
       <p className="mt-1 text-sm leading-5 text-muted">
-        Add optional profile details. They stay with your GarminIQ account and are not read from Garmin.
+        Add optional profile details. They stay with your {APP_NAME} account and are not read from Garmin.
       </p>
       <form className="mt-4" onSubmit={save} noValidate>
         <div className="grid gap-3 sm:grid-cols-3">

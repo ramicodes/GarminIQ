@@ -23,7 +23,7 @@ function rows(value: unknown, field?: string): Prisma.JsonObject[] {
   return Array.isArray(list) ? list.filter(isObject) : [];
 }
 
-/** Garmin's own rows, complete, including the fields GarminIQ does not show yet. */
+/** Garmin's own rows, complete, including the fields Metron does not show yet. */
 export function collectGarminRecords(responses: GarminResponses, start: string, end: string): GarminRecord[] {
   const byDay = (source: GarminSyncEndpoint, list: Prisma.JsonObject[]) => list.flatMap((payload) => {
     const day = payload.calendarDate;
