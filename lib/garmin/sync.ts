@@ -245,7 +245,9 @@ async function getGarminJson(
   }
 
   try {
-    return await response.json() as unknown;
+    const body = await response.text();
+    // An empty reply means there is nothing for these dates, not that the request failed.
+    return body.trim() ? JSON.parse(body) as unknown : null;
   } catch {
     throw new GarminSyncError("Garmin returned an invalid data response.");
   }
