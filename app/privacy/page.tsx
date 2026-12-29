@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 const STORED = [
   ["Account", "Email address, optional name, and a one-way hash of your password. We never store the password itself.", "You"],
-  ["Profile", "Age, height and weight, all optional, your time zone, and how long you chose to keep imported data", "You"],
+  ["Profile", "Age, height, weight, sex, training background and goal, all optional, your time zone, and how long you chose to keep imported data", "You"],
   ["Daily health data", "Steps, active calories, resting heart rate, heart rate variability, sleep duration and score, stress, Body Battery and blood oxygen, where your device records them", "Garmin"],
   ["Activities", "Type, start time, duration, distance, calories, heart rate, training effect and elevation", "Garmin"],
   ["Original Garmin records", "The complete daily summary, sleep, heart rate variability and activity-list entries as Garmin sends them. These contain more detail than the app displays, and an activity entry can include its start location.", "Garmin"],

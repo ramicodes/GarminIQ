@@ -1,9 +1,11 @@
 import { getServerSession } from "next-auth";
 import { MetricGuide } from "@/components/dashboard/metric-guide";
 import { authOptions } from "@/lib/auth";
-import { addDays, dateFromKey, DEFAULT_TIME_ZONE, localDateKey } from "@/lib/dates";
-import { averageAvailable } from "@/lib/metric-guide";
+import { DEFAULT_TIME_ZONE, localDateKey } from "@/lib/dates";
+import { describeSignal, GUIDE_SIGNALS, type GuideKey, type SignalContext } from "@/lib/guide";
+import { loadGuideDays } from "@/lib/guide-data";
 import { getPrisma } from "@/lib/prisma";
+import { readGuidanceProfile } from "@/lib/profile";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -14,49 +16,14 @@ export default async function MetricGuidePage() {
   const database = getPrisma();
   const profile = await database.user.findUnique({
     where: { id: session.user.id },
-    select: { ageYears: true, heightCm: true, weightKg: true, timeZone: true },
+    select: { ageYears: true, heightCm: true, weightKg: true, sex: true, trainingBackground: true, goal: true, timeZone: true },
   });
   const timeZone = profile?.timeZone ?? DEFAULT_TIME_ZONE;
   const today = localDateKey(new Date(), timeZone);
-  const weekStart = addDays(today, -6);
-  const [metrics, activityCandidates] = await Promise.all([
-    database.dailyMetric.findMany({
-      where: { userId: session.user.id, date: { gte: dateFromKey(weekStart), lte: dateFromKey(today) } },
-      select: {
-        hrvMs: true,
-        restingHeartRateBpm: true,
-        sleepDurationMin: true,
-        sleepScore: true,
-        steps: true,
-        stressAvg: true,
-        bodyBattery: true,
-        spo2Avg: true,
-      },
-    }),
-    database.activity.findMany({
-      where: { userId: session.user.id, startedAt: { gte: dateFromKey(addDays(weekStart, -1)) } },
-      select: { startedAt: true, durationSeconds: true },
-    }),
-  ]);
-  const activities = activityCandidates.filter(
-    (activity) => localDateKey(activity.startedAt, timeZone) >= weekStart,
-  );
-
-  const recent = {
-    daysAvailable: metrics.length,
-    hrvMs: averageAvailable(metrics.map((metric) => metric.hrvMs)),
-    restingHeartRateBpm: averageAvailable(metrics.map((metric) => metric.restingHeartRateBpm)),
-    sleepDurationMin: averageAvailable(metrics.map((metric) => metric.sleepDurationMin)),
-    sleepScore: averageAvailable(metrics.map((metric) => metric.sleepScore)),
-    steps: averageAvailable(metrics.map((metric) => metric.steps)),
-    stressAvg: averageAvailable(metrics.map((metric) => metric.stressAvg)),
-    bodyBattery: averageAvailable(metrics.map((metric) => metric.bodyBattery)),
-    spo2Avg: averageAvailable(metrics.map((metric) => metric.spo2Avg)),
-    activityCount: activities.length,
-    activityMinutes: activities.length
-      ? Math.round(activities.reduce((sum, activity) => sum + activity.durationSeconds, 0) / 60)
-      : null,
-  };
+  const days = await loadGuideDays(database, session.user.id, today);
+  const signals = Object.fromEntries(
+    (Object.keys(GUIDE_SIGNALS) as GuideKey[]).map((key) => [key, describeSignal(days, key)]),
+  ) as Record<GuideKey, SignalContext>;
 
   return (
     <MetricGuide
@@ -64,10 +31,12 @@ export default async function MetricGuidePage() {
         ageYears: profile?.ageYears ?? null,
         heightCm: profile?.heightCm ?? null,
         weightKg: profile?.weightKg ?? null,
+        ...readGuidanceProfile(profile),
       }}
       timeZone={timeZone}
       timeZones={[...new Set([timeZone, "UTC", ...Intl.supportedValuesOf("timeZone")])].sort()}
-      recent={recent}
+      today={today}
+      signals={signals}
     />
   );
 }

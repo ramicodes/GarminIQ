@@ -4,6 +4,7 @@ import {
   Activity,
   Bell,
   CalendarDays,
+  ClipboardList,
   HeartPulse,
   LayoutDashboard,
   BookOpenText,
@@ -17,6 +18,7 @@ import { APP_NAME, APP_TAGLINE } from "@/lib/site";
 
 const navigation = [
   { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Weekly summary", href: "/dashboard/weekly", icon: ClipboardList },
   { label: "Activities", href: "/dashboard/activities", icon: Activity },
   { label: "Health trends", href: "/dashboard/trends", icon: HeartPulse },
   { label: "Metric guide", href: "/dashboard/metrics", icon: BookOpenText },
@@ -120,7 +122,7 @@ export function DashboardShell({
             </button>
           </div>
         </header>
-        <nav aria-label="Main navigation" className="grid grid-cols-5 gap-1 border-b border-line bg-white px-2 py-2 sm:flex sm:px-4 lg:hidden">
+        <nav aria-label="Main navigation" className="grid grid-cols-6 gap-1 border-b border-line bg-white px-2 py-2 sm:flex sm:px-4 lg:hidden">
           {navContent}
         </nav>
         {garminNotice && (

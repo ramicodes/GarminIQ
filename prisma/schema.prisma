@@ -28,6 +28,10 @@ model User {
   ageYears        Int?
   heightCm        Float?
   weightKg        Float?
+  /// Optional details that change the guidance; allowed values are in lib/profile.ts.
+  sex             String?
+  trainingBackground String?
+  goal            String?
   timeZone        String            @default("Asia/Dubai")
   /// Last calendar day covered by an alert check; null until the first one.
   alertsCheckedThrough DateTime?    @db.Date

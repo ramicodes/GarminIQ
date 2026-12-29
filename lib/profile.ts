@@ -6,11 +6,50 @@ export interface UserProfileInput {
   weightKg: number | null;
 }
 
-export type ProfileField = keyof UserProfileInput | "timeZone";
+/** Each option is offered only because it changes something the guide or weekly summary says. */
+export const PROFILE_CHOICES = {
+  sex: { female: "Female", male: "Male" },
+  trainingBackground: {
+    starting: "New to regular training",
+    regular: "Train most weeks",
+    trained: "Well trained, several years of regular training",
+  },
+  goal: {
+    health: "General health",
+    endurance: "Endurance",
+    strength: "Strength",
+    sleep: "Better sleep and recovery",
+  },
+} as const;
+export type ChoiceField = keyof typeof PROFILE_CHOICES;
+export type Sex = keyof (typeof PROFILE_CHOICES)["sex"];
+export type TrainingBackground = keyof (typeof PROFILE_CHOICES)["trainingBackground"];
+export type Goal = keyof (typeof PROFILE_CHOICES)["goal"];
+
+export interface GuidanceProfile {
+  sex: Sex | null;
+  trainingBackground: TrainingBackground | null;
+  goal: Goal | null;
+}
+
+/** A stored or submitted choice, or null when it is blank or no longer offered. */
+export function readChoice<Field extends ChoiceField>(field: Field, value: unknown): GuidanceProfile[Field] {
+  return typeof value === "string" && Object.hasOwn(PROFILE_CHOICES[field], value) ? value as GuidanceProfile[Field] : null;
+}
+
+export function readGuidanceProfile(user: Record<ChoiceField, string | null> | null): GuidanceProfile {
+  return {
+    sex: readChoice("sex", user?.sex),
+    trainingBackground: readChoice("trainingBackground", user?.trainingBackground),
+    goal: readChoice("goal", user?.goal),
+  };
+}
+
+export type ProfileField = keyof UserProfileInput | ChoiceField | "timeZone";
 export type ProfileValidationErrors = Partial<Record<ProfileField, string>>;
 
 export type ProfileValidationResult =
-  | { ok: true; value: UserProfileInput & { timeZone?: string } }
+  | { ok: true; value: UserProfileInput & Partial<GuidanceProfile> & { timeZone?: string } }
   | { ok: false; errors: ProfileValidationErrors };
 
 function optionalNumber(value: unknown): number | null | undefined {
@@ -48,6 +87,16 @@ export function validateProfileInput(input: unknown): ProfileValidationResult {
     errors.timeZone = "Choose a valid time zone.";
   }
 
+  // As with the time zone, an omitted choice is left unchanged. A blank one is cleared.
+  const choices: Partial<GuidanceProfile> = {};
+  for (const field of Object.keys(PROFILE_CHOICES) as ChoiceField[]) {
+    const value = fields[field];
+    if (value === undefined) continue;
+    const choice = readChoice(field, value);
+    if (choice === null && value !== null && value !== "") errors[field] = "Choose one of the options, or leave it blank.";
+    else Object.assign(choices, { [field]: choice });
+  }
+
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
     ok: true,
@@ -55,6 +104,7 @@ export function validateProfileInput(input: unknown): ProfileValidationResult {
       ageYears: ageYears as number | null,
       heightCm: heightCm as number | null,
       weightKg: weightKg as number | null,
+      ...choices,
       ...(timeZone === undefined ? {} : { timeZone: timeZone as string }),
     },
   };
@@ -79,4 +129,10 @@ export function getSleepRecommendation(ageYears: number | null): string | null {
   if (ageYears <= 60) return "7 or more hours for ages 18–60";
   if (ageYears <= 64) return "7–9 hours for ages 61–64";
   return "7–8 hours for ages 65 and older";
+}
+
+/** Shortest night within the public guidance for an age, in minutes. */
+export function minimumSleepMinutes(ageYears: number | null): number | null {
+  if (ageYears === null || ageYears < 13) return null;
+  return ageYears <= 17 ? 480 : 420;
 }

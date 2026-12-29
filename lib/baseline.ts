@@ -11,7 +11,7 @@ export interface DayRecord {
 
 export type SignalKey = "hrvMs" | "restingHeartRateBpm" | "sleepScore" | "sleepDurationMin";
 
-interface Signal {
+export interface Signal {
   label: string;
   /** Readings outside these limits are treated as sensor faults and ignored. */
   plausible: readonly [number, number];
@@ -62,8 +62,8 @@ export function plausibleReading(day: DayRecord, key: SignalKey): number | null 
   return value !== null && Number.isFinite(value) && value >= min && value <= max ? value : null;
 }
 
-const toScale = (value: number, key: SignalKey) => (SIGNALS[key].log ? Math.log(value) : value);
-const fromScale = (value: number, key: SignalKey) => (SIGNALS[key].log ? Math.exp(value) : value);
+export const toScale = (value: number, signal: Signal) => (signal.log ? Math.log(value) : value);
+export const fromScale = (value: number, signal: Signal) => (signal.log ? Math.exp(value) : value);
 
 export function countReadings(days: readonly DayRecord[], end: number, key: SignalKey): number {
   return days.slice(Math.max(0, end - BASELINE_DAYS), Math.max(0, end))
@@ -71,38 +71,42 @@ export function countReadings(days: readonly DayRecord[], end: number, key: Sign
 }
 
 /**
- * The person's usual level over the 60 days before index `end`, which is itself excluded.
+ * The usual level behind a list of plausible readings, or null when there are too few.
  * Outliers are found with medians, which faulty readings barely move, and then left out. The
  * remaining readings are averaged because medians of whole numbers understate the spread.
  */
-export function baselineBefore(days: readonly DayRecord[], end: number, key: SignalKey): Baseline | null {
-  const values = days.slice(Math.max(0, end - BASELINE_DAYS), Math.max(0, end)).flatMap((day) => {
-    const value = plausibleReading(day, key);
-    return value === null ? [] : [toScale(value, key)];
-  });
+export function fitBaseline(readings: readonly number[], signal: Signal): Baseline | null {
+  const values = readings.map((value) => toScale(value, signal));
   if (values.length < MIN_BASELINE_READINGS) return null;
   const middle = median(values);
   const limit = OUTLIER_SPREADS * Math.max(
-    SIGNALS[key].minSpread,
+    signal.minSpread,
     MAD_SCALE * median(values.map((value) => Math.abs(value - middle))),
   );
   const kept = values.filter((value) => Math.abs(value - middle) <= limit);
   const scaledCenter = kept.reduce((sum, value) => sum + value, 0) / kept.length;
   const variance = kept.reduce((sum, value) => sum + (value - scaledCenter) ** 2, 0) / (kept.length - 1);
-  const spread = Math.max(SIGNALS[key].minSpread, Math.sqrt(variance));
+  const spread = Math.max(signal.minSpread, Math.sqrt(variance));
   return {
-    center: fromScale(scaledCenter, key),
-    low: fromScale(scaledCenter - RANGE_SPREADS * spread, key),
-    high: fromScale(scaledCenter + RANGE_SPREADS * spread, key),
+    center: fromScale(scaledCenter, signal),
+    low: fromScale(scaledCenter - RANGE_SPREADS * spread, signal),
+    high: fromScale(scaledCenter + RANGE_SPREADS * spread, signal),
     readings: kept.length,
     scaledCenter,
     spread,
   };
 }
 
+/** The person's usual level over the 60 days before index `end`, which is itself excluded. */
+export function baselineBefore(days: readonly DayRecord[], end: number, key: SignalKey): Baseline | null {
+  const readings = days.slice(Math.max(0, end - BASELINE_DAYS), Math.max(0, end))
+    .flatMap((day) => plausibleReading(day, key) ?? []);
+  return fitBaseline(readings, SIGNALS[key]);
+}
+
 /** Distance from the usual level in spreads; positive is favourable. */
 export function favourableDeviation(value: number, baseline: Baseline, key: SignalKey): number {
-  return (SIGNALS[key].direction * (toScale(value, key) - baseline.scaledCenter)) / baseline.spread;
+  return (SIGNALS[key].direction * (toScale(value, SIGNALS[key]) - baseline.scaledCenter)) / baseline.spread;
 }
 
 export function formatReading(value: number, key: SignalKey): string {
