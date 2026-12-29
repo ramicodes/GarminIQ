@@ -23,6 +23,9 @@ class FakeGarmin {
   validToken = "";
   keyRejected = false;
   fail: (source: string, start: string) => number | null = () => null;
+  /** Days before this have no data; Garmin reports them with zero steps. */
+  since = "0000-01-01";
+  steps = 5000;
 
   fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -46,10 +49,11 @@ class FakeGarmin {
     for (let day = start; day <= end; day = addDays(day, 1)) days.push(day);
     if (source === "daily") {
       this.ranges.push(`${start}..${end}`);
-      return Response.json({ data: days.map((calendarDate) => ({ calendarDate, movement: { steps: { value: 5000 } } })) });
+      return Response.json({ data: days.map((calendarDate) => ({ calendarDate, movement: { steps: { value: calendarDate < this.since ? 0 : this.steps } }, floors: 7 })) });
     }
-    if (source === "sleep") return Response.json(days.map((calendarDate) => ({ calendarDate, sleepTimeSeconds: 25_200 })));
-    if (source === "HRV") return Response.json({ hrvSummaries: days.map((calendarDate) => ({ calendarDate, lastNightAvg: 55 })) });
+    if (source === "sleep") return Response.json(days.filter((day) => day >= this.since).map((calendarDate) => ({ calendarDate, sleepTimeSeconds: 25_200 })));
+    if (source === "HRV") return Response.json({ hrvSummaries: days.filter((day) => day >= this.since).map((calendarDate) => ({ calendarDate, lastNightAvg: 55 })) });
+    if (end < this.since) return Response.json([]);
     return Response.json([{
       activityId: Number(end.replaceAll("-", "")),
       activityType: { typeKey: "running" },
@@ -203,6 +207,57 @@ test("refuses overlapping runs and recovers from an abandoned lock", async () =>
   assert.equal(garmin.requests, 0);
   await database.garminConnection.update({ where: { userId }, data: { syncLockedUntil: new Date(Date.now() - 1000) } });
   await syncRecentGarminData(database, userId, options(garmin));
+});
+
+test("a full import reaches the oldest data, stops after two empty years and keeps Garmin's rows", async () => {
+  const garmin = new FakeGarmin();
+  garmin.since = addDays(today, -1500);
+  await connect(garmin);
+  const first = await importGarminHistory(database, userId, { ...options(garmin), full: true, budgetMs: 0 });
+  assert.equal(first.complete, false);
+  const result = await importGarminHistory(database, userId, options(garmin));
+  assert.equal(result.complete, true);
+  const oldest = await database.dailyMetric.findFirst({ where: { userId }, orderBy: { date: "asc" } });
+  assert.equal(dateToKey(oldest!.date), garmin.since);
+  assert.equal(await storedDays(), 1500 - 6, "empty days before the first reading are not stored");
+  const reached = garmin.ranges.map((range) => range.slice(0, 10)).sort()[0];
+  assert.ok(reached < addDays(garmin.since, -730) && reached > addDays(garmin.since, -790), reached);
+  assert.equal(await database.garminRecord.count({ where: { userId, source: "sleep" } }), 1500 - 6);
+  const raw = await database.garminRecord.findFirstOrThrow({ where: { userId, source: "daily summaries" } });
+  assert.equal((raw.payload as { floors?: number }).floors, 7);
+});
+
+test("a full import ends where Garmin refuses older dates, without gaps or an error", async () => {
+  const garmin = new FakeGarmin();
+  await connect(garmin);
+  const limit = addDays(today, -800);
+  garmin.fail = (_source, start) => (start < limit ? 400 : null);
+  assert.equal((await importGarminHistory(database, userId, { ...options(garmin), full: true })).complete, true);
+  assert.ok(await storedDays() > 750);
+  assert.equal(await database.garminSyncGap.count({ where: { userId } }), 0);
+  assert.equal((await connection()).lastSyncError, null);
+});
+
+test("a refusal of recent dates is a failure, not the end of history", async () => {
+  const garmin = new FakeGarmin();
+  await connect(garmin);
+  garmin.fail = () => 400;
+  await assert.rejects(importGarminHistory(database, userId, { ...options(garmin), full: true }), /HTTP 400/);
+  assert.ok((await connection()).historyNextEnd);
+});
+
+test("importing again after Garmin removed data keeps what is stored", async () => {
+  const garmin = new FakeGarmin();
+  garmin.since = addDays(today, -400);
+  await connect(garmin);
+  await importGarminHistory(database, userId, { ...options(garmin), full: true });
+  const before = await database.dailyMetric.findMany({ where: { userId }, orderBy: { date: "asc" } });
+  const records = await database.garminRecord.findMany({ where: { userId }, orderBy: { id: "asc" } });
+
+  garmin.since = today;
+  assert.equal((await importGarminHistory(database, userId, { ...options(garmin), full: true })).complete, true);
+  assert.deepEqual(await database.dailyMetric.findMany({ where: { userId }, orderBy: { date: "asc" } }), before);
+  assert.deepEqual(await database.garminRecord.findMany({ where: { userId }, orderBy: { id: "asc" } }), records);
 });
 
 test("the scheduled run syncs recent days and finishes history unattended", async () => {

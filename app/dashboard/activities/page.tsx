@@ -16,7 +16,6 @@ export default async function ActivitiesPage() {
   const activities = await getPrisma().activity.findMany({
     where: { userId: session.user.id },
     orderBy: { startedAt: "desc" },
-    take: 500,
     select: {
       id: true,
       activityType: true,
@@ -31,7 +30,7 @@ export default async function ActivitiesPage() {
     <div>
       <div className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight">Activities</h1>
-        <p className="mt-1 text-sm text-muted">Search and review your recent training sessions.</p>
+        <p className="mt-1 text-sm text-muted">Search and review your training sessions.</p>
       </div>
       <ActivityBrowser activities={activities} timeZone={user?.timeZone ?? DEFAULT_TIME_ZONE} />
     </div>

@@ -8,8 +8,11 @@ import { getPrisma } from "@/lib/prisma";
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-/** Imports a batch of history. Callers repeat the request until `complete` is true. */
-export async function POST() {
+/**
+ * Imports a batch of history. Callers repeat the request until `complete` is true.
+ * `?full=1` starts a full import over; leave it out to continue one.
+ */
+export async function POST(request: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Sign in before importing Garmin history." }, { status: 401 });
@@ -18,8 +21,9 @@ export async function POST() {
     return NextResponse.json({ error: "The database is not configured." }, { status: 503 });
   }
 
+  const full = new URL(request.url).searchParams.get("full") === "1";
   try {
-    return NextResponse.json(await importGarminHistory(getPrisma(), session.user.id));
+    return NextResponse.json(await importGarminHistory(getPrisma(), session.user.id, { full }));
   } catch (error) {
     if (error instanceof GarminSyncError) {
       return NextResponse.json({ error: error.message }, { status: error.status });

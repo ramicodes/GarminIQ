@@ -37,8 +37,9 @@ Create a key on the Personal API Key page in Garmin Connect account settings. Ga
 
 - **Storage:** Garmin access tokens last 24 hours and cannot be refreshed, so GarminIQ stores the API key encrypted with AES-256-GCM and exchanges it for a new token when needed. The key is sent only to Garmin and never logged. Disconnecting deletes the key and token but keeps imported data. You can also revoke the key in Garmin Connect.
 - **Daily sync:** `vercel.json` schedules `/api/cron/garmin-sync` at 05:00 UTC (09:00 in Dubai). It needs `CRON_SECRET`. On another host, send a daily `GET` with `Authorization: Bearer <CRON_SECRET>`.
-- **Recent days:** each sync re-reads the last seven days, and reaches back to the last synced day after an absence (up to a year). **Sync data** runs the same sync on demand.
-- **History:** **Import past year** in Settings imports 365 days in ranges of up to 28 days, saving progress after each. Daily sync continues an unfinished import.
+- **Recent days:** each sync re-reads the last seven days, and reaches back to the last synced day after an absence. **Sync data** runs the same sync on demand.
+- **History:** a new connection imports the past 365 days with the first daily syncs. **Import full history** in Settings works back from today to the oldest data Garmin has, in ranges of up to 28 days with progress saved after each. It ends when Garmin refuses older dates or after two years without readings. Daily sync continues an unfinished import.
+- **Archive:** imported data has no expiry and no sync deletes it. Besides the values shown in the app, `garmin_records` keeps Garmin's complete daily summary, sleep, HRV and activity-list rows as JSON. Later syncs add or update values, but a value Garmin stops sending never erases a stored one. Activity rows can include the start location. Minute-by-minute data and FIT files are not kept. The archive is only as durable as the database, so keep provider backups on.
 - **Gaps:** if Garmin fails to return one data source, the affected days are recorded, shown in Settings and retried up to five times. Missing values stay missing rather than becoming zero.
 - **Warnings:** the dashboard shows a notice when a sync fails, the key is within seven days of expiring, or nothing has synced for two days.
 
@@ -48,9 +49,9 @@ To check the requests against your own account without a database, run `GARMIN_A
 
 - **Overview:** readiness heuristic, recent-week summaries, recovery trends, recent sessions, and anomaly alerts. Readiness appears only when the day has both a sleep score and HRV. Synced readings are not checked for anomalies yet.
 - **Activities:** searchable and type-filtered personal activity list.
-- **Health trends:** select HRV, sleep score, resting heart rate, steps, or body battery and a 7/30/90-day range.
+- **Health trends:** select HRV, sleep score, resting heart rate, steps, or body battery and a 7, 30 or 90-day, one-year or full range.
 - **Metric guide:** view public-health ranges, Garmin score limitations, separate longevity-clinician perspective, and recent readings in profile context. Update optional age, height (cm), weight (kg), and time zone (Asia/Dubai by default), which decides the day that workouts and readings belong to; BMI is derived and is not stored.
-- **Calendar:** browse months and inspect daily activity and health details.
+- **Calendar:** browse any stored month and inspect daily activity and health details.
 
 Each view is scoped to the signed-in GarminIQ user. Seed rows are available for the optional `demo@garminiq.local` sample account.
 
