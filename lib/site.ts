@@ -1,5 +1,5 @@
 /** Name, tagline and web address of the app, as shown to people. */
-export const APP_NAME = "Vireo";
+export const APP_NAME = "Cadurel";
 export const APP_TAGLINE = "Your training and recovery trends";
 export const APP_HOST = "garminiq.vercel.app";
 
