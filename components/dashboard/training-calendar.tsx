@@ -9,11 +9,9 @@ import { SIGNAL_TEXT } from "@/components/visual/range-bar";
 import { monthCells, shadeFor, shiftMonth, type CalendarMeasure } from "@/lib/calendar";
 import { addDays, dateFromKey, formatDateKey } from "@/lib/dates";
 import { formatGuideValue, GUIDE_SIGNALS } from "@/lib/guide";
-import type { Session } from "@/lib/training";
+import { unpackSessions, type PackedSessions, type Session } from "@/lib/training";
 import { TREND_KEYS, type TrendData } from "@/lib/trends";
 import { hours } from "@/lib/weekly-text";
-
-export type CalendarSession = Pick<Session, "id" | "day" | "time" | "type" | "sport" | "minutes" | "km">;
 
 const MEASURES: CalendarMeasure[] = ["training", ...TREND_KEYS];
 const measureLabel = (measure: CalendarMeasure) => (measure === "training" ? "Training" : GUIDE_SIGNALS[measure].label);
@@ -24,9 +22,9 @@ const DAY_MS = 86_400_000;
 /** Alert checks look back over the past year only. */
 const ALERT_DAYS = 365;
 
-export function TrainingCalendar({ data, sessions, alerts, alertsCheckedThrough, today, firstDay, initialDay }: {
+export function TrainingCalendar({ data, packed, alerts, alertsCheckedThrough, today, firstDay, initialDay }: {
   data: TrendData;
-  sessions: CalendarSession[];
+  packed: PackedSessions;
   alerts: Array<{ id: string; date: string; title: string }>;
   alertsCheckedThrough: string | null;
   today: string;
@@ -39,10 +37,10 @@ export function TrainingCalendar({ data, sessions, alerts, alertsCheckedThrough,
   const [month, setMonth] = useState(initialDay.slice(0, 7));
   useMood(moodOf(measure));
   const byDay = useMemo(() => {
-    const map = new Map<string, CalendarSession[]>();
-    for (const session of sessions) map.set(session.day, [session, ...(map.get(session.day) ?? [])]);
+    const map = new Map<string, Session[]>();
+    for (const session of unpackSessions(packed)) map.set(session.day, [session, ...(map.get(session.day) ?? [])]);
     return map;
-  }, [sessions]);
+  }, [packed]);
   const indexOf = (day: string) => Math.round((dateFromKey(day).getTime() - dateFromKey(data.start).getTime()) / DAY_MS);
   const year = month.slice(0, 4);
   const step = view === "month" ? 1 : 12;
@@ -62,7 +60,7 @@ export function TrainingCalendar({ data, sessions, alerts, alertsCheckedThrough,
     const index = indexOf(day);
     const count = byDay.get(day)?.length ?? 0;
     const workouts = count ? `, ${count} ${count === 1 ? "session" : "sessions"}` : "";
-    const value = measure === "training" ? null : data.series[measure].values[index] ?? null;
+    const value = measure === "training" ? null : data.series[measure][index] ?? null;
     const words = { above: "above your usual", within: "within your usual", below: "below your usual" };
     const shade = shadeFor(data, index, measure);
     const reading = measure === "training" ? (data.trainingMinutes[index] ? `, ${hours(data.trainingMinutes[index]!)}` : ", no workout")
@@ -177,11 +175,11 @@ function shortValue(value: number, measure: CalendarMeasure) {
 }
 
 function MonthDay({ day, data, index, measure, sessions, label, selected, partial, onSelect }: {
-  day: string; data: TrendData; index: number; measure: CalendarMeasure; sessions: CalendarSession[]; label: string; selected: boolean; partial: boolean; onSelect: () => void;
+  day: string; data: TrendData; index: number; measure: CalendarMeasure; sessions: Session[]; label: string; selected: boolean; partial: boolean; onSelect: () => void;
 }) {
   const shade = shadeFor(data, index, measure);
   const minutes = data.trainingMinutes[index];
-  const reading = measure === "training" ? minutes || null : data.series[measure].values[index] ?? null;
+  const reading = measure === "training" ? minutes || null : data.series[measure][index] ?? null;
   const value = reading === null ? "" : measure === "training" ? hours(reading) : formatGuideValue(reading, measure).replace(/ (ms|bpm)$/, "");
   const short = reading === null ? "" : shortValue(reading, measure);
   return (

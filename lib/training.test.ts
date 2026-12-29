@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { addDays } from "@/lib/dates";
-import { comparableRuns, compareWithLastYear, formatPace, lastSevenDays, middleRange, monthlyBars, similarSessions, sportOf, weeklyBars, type Session } from "@/lib/training";
+import { comparableRuns, compareWithLastYear, formatPace, lastSevenDays, middleRange, monthlyBars, packSessions, similarSessions, sportOf, unpackSessions, weeklyBars, type Session } from "@/lib/training";
 
 let id = 0;
 const session = (day: string, over: Partial<Session> = {}): Session => ({
   id: String(id += 1), day, time: "06:00", type: "Running", sport: "run", minutes: 60, km: 10, heartRate: 150, maxHeartRate: 170,
-  climb: 0, calories: 500, nextHrv: null, nextRestingHeartRate: null, ...over,
+  climb: 0, calories: 500, ...over,
 });
 
 test("Garmin types map to a sport family", () => {
@@ -54,4 +54,11 @@ test("similar sessions share the sport and are within a fifth of the length", ()
   assert.equal(middleRange([1, 2, 3, 4]), null);
   assert.deepEqual(middleRange([0, 10, 20, 30, 40]), [4, 36]);
   assert.equal(formatPace(5.999), "6:00 /km");
+});
+
+test("sessions survive being packed for the page", () => {
+  const sessions = [session("2026-12-29"), session("2026-12-28", { type: "Yoga", sport: "other", km: null, heartRate: null }), session("2026-12-27")];
+  const packed = packSessions(sessions);
+  assert.deepEqual(packed.types, ["Running", "Yoga"]);
+  assert.deepEqual(unpackSessions(packed), sessions.map((item, index) => ({ ...item, id: String(index) })));
 });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { addDays } from "@/lib/dates";
 import type { GuideDay } from "@/lib/guide";
-import { buildTrendData, comparePeriods, MAX_DAILY_POINTS, trendPoints } from "@/lib/trends";
+import { buildTrendData, comparePeriods, MAX_DAILY_POINTS, trendPoints, usualAt } from "@/lib/trends";
 
 const days = (count: number, hrv: (index: number) => number | null): GuideDay[] => Array.from({ length: count }, (_, index) => ({
   date: addDays("2024-01-01", index), hrvMs: hrv(index), restingHeartRateBpm: null, sleepScore: null, sleepDurationMin: null,
@@ -11,10 +11,12 @@ const days = (count: number, hrv: (index: number) => number | null): GuideDay[] 
 const wave = (index: number) => 60 + (index % 5);
 
 test("the usual range uses earlier days only and needs 21 readings", () => {
-  const { series } = buildTrendData(days(40, (index) => (index === 39 ? 200 : wave(index))), new Map());
-  assert.equal(series.hrvMs.low[20], null);
-  assert.ok(series.hrvMs.low[21]! < 62 && series.hrvMs.high[21]! > 62);
-  assert.ok(series.hrvMs.high[39]! < 80);
+  const { hrvMs } = buildTrendData(days(40, (index) => (index === 39 ? 200 : wave(index))), new Map()).series;
+  assert.equal(usualAt(hrvMs, "hrvMs", 20), null);
+  const [low, high] = usualAt(hrvMs, "hrvMs", 21)!;
+  assert.ok(low < 62 && high > 62);
+  assert.ok(usualAt(hrvMs, "hrvMs", 39)![1] < 80, "the day itself is left out");
+  assert.equal(usualAt(hrvMs, "hrvMs", 39), usualAt(hrvMs, "hrvMs", 39), "remembered");
 });
 
 test("a day without a reading stays empty and breaks the line", () => {

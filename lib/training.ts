@@ -16,8 +16,6 @@ export function sportOf(type: string): Sport {
   return "other";
 }
 
-export interface Reading { value: number; low: number | null; high: number | null }
-
 export interface Session {
   id: string;
   /** Local calendar day and time of the start. */
@@ -31,9 +29,29 @@ export interface Session {
   maxHeartRate: number | null;
   climb: number | null;
   calories: number | null;
-  /** Readings filed under the following day, which hold the night after the session. */
-  nextHrv: Reading | null;
-  nextRestingHeartRate: Reading | null;
+}
+
+/** Sessions as short rows, because field names repeated thousands of times made up most of the page. */
+export interface PackedSessions {
+  types: string[];
+  rows: Array<[day: string, time: string, type: number, minutes: number, km: number | null, heartRate: number | null, maxHeartRate: number | null, climb: number | null, calories: number | null]>;
+}
+
+export function packSessions(activities: ReadonlyArray<Omit<Session, "id" | "sport">>): PackedSessions {
+  const types = [...new Set(activities.map(({ type }) => type))];
+  const places = new Map(types.map((type, index) => [type, index]));
+  return {
+    types,
+    rows: activities.map(({ day, time, type, minutes, km, heartRate, maxHeartRate, climb, calories }) =>
+      [day, time, places.get(type)!, minutes, km, heartRate, maxHeartRate, climb, calories]),
+  };
+}
+
+export function unpackSessions({ types, rows }: PackedSessions): Session[] {
+  const sports = types.map(sportOf);
+  return rows.map(([day, time, type, minutes, km, heartRate, maxHeartRate, climb, calories], index) => ({
+    id: String(index), day, time, type: types[type], sport: sports[type], minutes, km, heartRate, maxHeartRate, climb, calories,
+  }));
 }
 
 /** Shorter recordings are usually started by accident, so the list folds them away. */

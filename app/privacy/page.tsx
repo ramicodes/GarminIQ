@@ -139,7 +139,7 @@ export default function PrivacyPage() {
             </p>
             <p>
               Data is stored in London, United Kingdom, on Amazon Web Services infrastructure used by Neon. It is processed on
-              Vercel’s servers in Washington, D.C., United States. Both may be outside the country where you live.
+              Vercel’s servers, also in London. This may be outside the country where you live.
             </p>
           </Section>
 

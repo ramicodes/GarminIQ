@@ -41,7 +41,7 @@ export function HealthTrendsExplorer({ data, verdicts, initialMeasure, initialRa
   useMood(TREND_MOODS[measure]);
 
   // "All" begins with the first reading, because some measures start years after others.
-  const firstReading = Math.max(0, data.series[measure].values.findIndex((value) => value !== null));
+  const firstReading = Math.max(0, data.series[measure].findIndex((value) => value !== null));
   const [from, to] = zoom ?? [Math.min(range === Infinity ? firstReading : startOf(range), Math.max(0, last - MIN_ZOOM_DAYS + 1)), last];
   const points = useMemo(() => trendPoints(data, measure, from, to), [data, from, measure, to]);
   const period = useMemo(() => comparePeriods(data, measure, from, to), [data, from, measure, to]);
@@ -243,7 +243,7 @@ function MeasureCard({ measure, data, from, to, selected, onSelect }: {
   const { average } = useMemo(() => comparePeriods(data, measure, from, to), [data, from, measure, to]);
   const path = useMemo(() => {
     const count = 28;
-    const values = data.series[measure].values;
+    const values = data.series[measure];
     const size = (to - from + 1) / count;
     const buckets = Array.from({ length: count }, (_, index) => {
       const part = values.slice(Math.floor(from + index * size), Math.max(Math.floor(from + index * size) + 1, Math.floor(from + (index + 1) * size))).filter((value) => value !== null);

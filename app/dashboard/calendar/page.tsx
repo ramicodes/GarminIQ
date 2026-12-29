@@ -5,7 +5,6 @@ import { chooseDay } from "@/lib/calendar";
 import { dateToKey, DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { loadHistory } from "@/lib/history-data";
 import { getPrisma } from "@/lib/prisma";
-import { sportOf } from "@/lib/training";
 import { buildTrendData } from "@/lib/trends";
 
 export const dynamic = "force-dynamic";
@@ -31,9 +30,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       data={buildTrendData(days, training)}
       alerts={alerts.map(({ id, date, title }) => ({ id, title, date: dateToKey(date) }))}
       alertsCheckedThrough={user?.alertsCheckedThrough ? dateToKey(user.alertsCheckedThrough) : null}
-      sessions={sessions.map(({ id, day, time, activityType, durationSeconds, distanceMeters }) => ({
-        id, day, time, type: activityType, sport: sportOf(activityType), minutes: durationSeconds / 60, km: distanceMeters ? distanceMeters / 1000 : null,
-      }))}
+      packed={sessions}
     />
   );
 }
