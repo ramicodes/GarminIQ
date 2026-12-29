@@ -4,6 +4,8 @@ import {
   calculateBmi,
   getAdultBmiCategory,
   getSleepRecommendation,
+  minimumSleepMinutes,
+  readGuidanceProfile,
   validateProfileInput,
 } from "./profile";
 
@@ -69,4 +71,32 @@ test("validates a supplied time zone and leaves an omitted one unchanged", () =>
   assert.equal(omitted.ok && "timeZone" in omitted.value, false);
   const invalid = validateProfileInput({ timeZone: "Mars/Olympus" });
   assert.ok(!invalid.ok && invalid.errors.timeZone);
+});
+
+test("accepts listed profile choices, clears blank ones and leaves omitted ones unchanged", () => {
+  const saved = validateProfileInput({ sex: "female", trainingBackground: "", goal: null });
+  assert.ok(saved.ok);
+  assert.equal(saved.value.sex, "female");
+  assert.equal(saved.value.trainingBackground, null);
+  assert.equal(saved.value.goal, null);
+  const omitted = validateProfileInput({});
+  assert.ok(omitted.ok && !("sex" in omitted.value) && !("goal" in omitted.value));
+  for (const goal of ["win", "toString", 3, {}]) {
+    const invalid = validateProfileInput({ goal });
+    assert.ok(!invalid.ok && invalid.errors.goal);
+  }
+});
+
+test("ignores stored choices that are no longer offered", () => {
+  assert.deepEqual(readGuidanceProfile({ sex: "male", trainingBackground: "elite", goal: null }), {
+    sex: "male", trainingBackground: null, goal: null,
+  });
+  assert.deepEqual(readGuidanceProfile(null), { sex: null, trainingBackground: null, goal: null });
+});
+
+test("uses the lower end of the sleep guidance for an age", () => {
+  assert.equal(minimumSleepMinutes(null), null);
+  assert.equal(minimumSleepMinutes(16), 480);
+  assert.equal(minimumSleepMinutes(40), 420);
+  assert.equal(minimumSleepMinutes(70), 420);
 });

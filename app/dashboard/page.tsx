@@ -57,6 +57,7 @@ export default async function DashboardPage() {
             <SummaryMetric icon={<Activity size={16} />} label="Training" value={trainingMinutes == null ? "—" : `${trainingMinutes}`} unit="minutes" />
           </div>
           <p className="mt-4 text-[11px] leading-5 text-muted">Averages are descriptive signals, not medical advice.</p>
+          <a href="/dashboard/weekly" className="mt-2 inline-block text-xs font-medium text-teal hover:underline">See last week against your usual</a>
         </section>
       </div>
 

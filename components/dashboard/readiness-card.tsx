@@ -1,4 +1,5 @@
 import { formatReading, SIGNALS, type SignalKey } from "@/lib/baseline";
+import { guideLink } from "@/lib/guide";
 import { TYPICAL_SCORE, type Readiness, type ReadinessPart } from "@/lib/readiness";
 
 function readinessLabel(readiness: Readiness) {
@@ -54,7 +55,7 @@ export function ReadinessCard({ readiness }: { readiness: Readiness }) {
         {readiness.parts.map((part) => <Signal key={part.key} part={part} scored={score !== null} />)}
       </dl>
       <p className="mt-3 text-[11px] leading-5 text-muted">
-        Your usual range covers most of your past 60 days. This compares you with yourself; it is not medical advice.
+        Select a signal to see what it means. Your usual range covers most of your past 60 days. This compares you with yourself; it is not medical advice.
       </p>
     </section>
   );
@@ -65,7 +66,9 @@ function Signal({ part, scored }: { part: ReadinessPart; scored: boolean }) {
   return (
     <div className="flex items-center justify-between gap-4 py-3">
       <div className="min-w-0">
-        <dt className="text-xs font-semibold">{SIGNALS[key].label}</dt>
+        <dt className="text-xs font-semibold">
+          <a href={guideLink(key)} className="underline decoration-teal/40 underline-offset-2 hover:decoration-teal">{SIGNALS[key].label}</a>
+        </dt>
         <dd className="mt-0.5 text-[11px] leading-5 text-muted">
           {baseline
             ? `Usually ${formatReading(baseline.low, key)} to ${formatReading(Math.min(baseline.high, SIGNALS[key].plausible[1]), key)} · ${baseline.readings} readings`

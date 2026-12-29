@@ -3,9 +3,11 @@ import type { AnomalySeverity } from "@prisma/client";
 import { AcknowledgeAlertButton } from "@/components/dashboard/acknowledge-alert-button";
 import { Badge } from "@/components/ui/badge";
 import { formatDateKey } from "@/lib/dates";
+import { guideLink, READ_TOGETHER_LINK } from "@/lib/guide";
 
 export interface AnomalyItem {
   id: string;
+  type: string;
   title: string;
   detail: string;
   severity: AnomalySeverity;
@@ -16,6 +18,14 @@ const severityStyles: Record<AnomalySeverity, string> = {
   LOW: "bg-info-soft text-info",
   MEDIUM: "bg-warning-soft text-warning",
   HIGH: "bg-danger-soft text-danger",
+};
+
+/** Guide section that explains each kind of alert. */
+const alertGuide: Record<string, string> = {
+  SUSTAINED_LOW_HRV: guideLink("hrvMs"),
+  SUSTAINED_HIGH_RESTING_HR: guideLink("restingHeartRateBpm"),
+  SUSTAINED_SHORT_SLEEP: guideLink("sleepDurationMin"),
+  UNUSUAL_NIGHT: READ_TOGETHER_LINK,
 };
 
 const VISIBLE_ALERTS = 3;
@@ -78,7 +88,10 @@ function AlertItem({ alert }: { alert: AnomalyItem }) {
               {alert.severity.toLowerCase()}
             </Badge>
           </div>
-          <p className="mt-1.5 text-[11px] leading-5 text-muted">{alert.detail}</p>
+          <p className="mt-1.5 text-[11px] leading-5 text-muted">
+            {alert.detail}
+            {alertGuide[alert.type] && <>{" "}<a href={alertGuide[alert.type]} className="font-medium text-teal hover:underline">What this can mean</a></>}
+          </p>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <time className="text-[11px] text-muted">
               {alert.date.toLocaleDateString("en", { month: "short", day: "numeric", timeZone: "UTC" })}

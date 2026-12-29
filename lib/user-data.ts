@@ -38,7 +38,7 @@ export async function exportUserData(database: PrismaClient, userId: string, now
   const user = await database.user.findUnique({
     where: { id: userId },
     select: {
-      email: true, name: true, ageYears: true, heightCm: true, weightKg: true, timeZone: true, retentionDays: true, createdAt: true, updatedAt: true,
+      email: true, name: true, ageYears: true, heightCm: true, weightKg: true, sex: true, trainingBackground: true, goal: true, timeZone: true, retentionDays: true, createdAt: true, updatedAt: true,
       garminConnection: {
         select: { connectedAt: true, lastSyncAt: true, lastAttemptAt: true, lastSyncError: true, apiKeyExpiresAt: true },
       },

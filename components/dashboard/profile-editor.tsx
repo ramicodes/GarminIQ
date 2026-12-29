@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button";
 import {
   calculateBmi,
   getAdultBmiCategory,
+  PROFILE_CHOICES,
+  type ChoiceField,
+  type GuidanceProfile,
   type ProfileField,
   type UserProfileInput,
 } from "@/lib/profile";
@@ -14,11 +17,14 @@ import { APP_NAME } from "@/lib/site";
 type ProfileDraft = Record<ProfileField, string>;
 type FieldErrors = Partial<Record<ProfileField, string>>;
 
-function toDraft(profile: UserProfileInput, timeZone: string): ProfileDraft {
+function toDraft(profile: UserProfileInput & GuidanceProfile, timeZone: string): ProfileDraft {
   return {
     ageYears: profile.ageYears?.toString() ?? "",
     heightCm: profile.heightCm?.toString() ?? "",
     weightKg: profile.weightKg?.toString() ?? "",
+    sex: profile.sex ?? "",
+    trainingBackground: profile.trainingBackground ?? "",
+    goal: profile.goal ?? "",
     timeZone,
   };
 }
@@ -28,7 +34,7 @@ export function ProfileEditor({
   timeZone,
   timeZones,
 }: {
-  profile: UserProfileInput;
+  profile: UserProfileInput & GuidanceProfile;
   timeZone: string;
   timeZones: string[];
 }) {
@@ -154,6 +160,11 @@ export function ProfileEditor({
             {errors.weightKg && <span id="weightKg-error" className="mt-1 block text-xs text-danger">{errors.weightKg}</span>}
           </label>
         </div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <ChoiceSelect field="sex" label="Sex" hint="changes the notes on heart rate and HRV" value={draft.sex} error={errors.sex} onChange={updateField} className={inputClass} />
+          <ChoiceSelect field="trainingBackground" label="Training background" hint="changes the heart rate reference and activity advice" value={draft.trainingBackground} error={errors.trainingBackground} onChange={updateField} className={inputClass} />
+          <ChoiceSelect field="goal" label="Main goal" hint="decides what your weekly summary focuses on" value={draft.goal} error={errors.goal} onChange={updateField} className={inputClass} />
+        </div>
         <label className="mt-3 block text-sm font-medium sm:max-w-sm">
           Time zone
           <span className="mt-1 block text-xs font-normal text-muted">decides which day your workouts and readings belong to</span>
@@ -187,5 +198,42 @@ export function ProfileEditor({
         </div>
       </form>
     </section>
+  );
+}
+
+function ChoiceSelect({
+  field,
+  label,
+  hint,
+  value,
+  error,
+  onChange,
+  className,
+}: {
+  field: ChoiceField;
+  label: string;
+  hint: string;
+  value: string;
+  error?: string;
+  onChange: (field: ProfileField, value: string) => void;
+  className: string;
+}) {
+  return (
+    <label className="flex flex-col text-sm font-medium">
+      {label}
+      <span className="mb-auto mt-1 block text-xs font-normal text-muted">{hint}</span>
+      <select
+        className={className}
+        name={field}
+        value={value}
+        onChange={(event) => onChange(field, event.target.value)}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${field}-error` : undefined}
+      >
+        <option value="">Not set</option>
+        {Object.entries(PROFILE_CHOICES[field]).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+      </select>
+      {error && <span id={`${field}-error`} className="mt-1 block text-xs text-danger">{error}</span>}
+    </label>
   );
 }
