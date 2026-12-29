@@ -32,13 +32,36 @@ test("compares the week with the 60 days before it, not with itself", () => {
   assert.equal(isFavourable("usual", "hrvMs"), null);
 });
 
-test("ordinary weeks are rarely called unusual", () => {
-  let unusual = 0;
-  const runs = 400;
+/** Share of ordinary histories flagged, when each day resembles the one before it to a given degree. */
+function flagged(similarity: number, missingNights: number) {
+  const runs = 3000;
+  const result = { week: 0, trend: 0 };
   for (let seed = 1; seed <= runs; seed += 1) {
-    if (describeSignal(guideDays(70, seed), "hrvMs").comparison !== "usual") unusual += 1;
+    const next = noise(seed * 7919);
+    let level = next();
+    const days = lastDays("2026-12-24", 90).map((date): GuideDay => {
+      level = similarity * level + Math.sqrt(1 - similarity ** 2) * next();
+      return {
+        date, hrvMs: null, restingHeartRateBpm: 55 + 3 * level, sleepScore: null, sleepDurationMin: null,
+        steps: null, stressAvg: null, spo2Avg: null, bodyBattery: null,
+      };
+    });
+    for (const day of days.slice(-7, -7 + missingNights)) day.restingHeartRateBpm = null;
+    const signal = describeSignal(days, "restingHeartRateBpm");
+    if (signal.comparison !== "usual") result.week += 1 / runs;
+    if (signal.trend?.change !== "usual") result.trend += 1 / runs;
   }
-  assert.ok(unusual / runs < 0.1, `${unusual} of ${runs}`);
+  return result;
+}
+
+test("ordinary weeks are rarely called unusual, also when days resemble each other or nights are missing", () => {
+  for (const similarity of [0, 0.2, 0.3]) {
+    for (const missing of [0, 3]) {
+      const share = flagged(similarity, missing);
+      assert.ok(share.week < 0.08, `week ${share.week.toFixed(3)} at ${similarity}, ${missing} missing`);
+      assert.ok(share.trend < 0.08, `trend ${share.trend.toFixed(3)} at ${similarity}, ${missing} missing`);
+    }
+  }
 });
 
 test("missing days are never zero and too few readings give no comparison", () => {

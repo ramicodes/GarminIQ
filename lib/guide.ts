@@ -29,10 +29,26 @@ export const TREND_DAYS = 28;
 const MIN_TREND_READINGS = 14;
 export const CHART_WEEKS = 26;
 const MIN_CHART_READINGS = 3;
-/** With ordinary day-to-day variation, a 7-day average stays within this distance about 19 weeks in 20. */
-export const WEEK_SHIFT_SPREADS = 0.75;
-/** The same idea for one 28-day average against another. */
-const TREND_SHIFT_SPREADS = 0.55;
+/**
+ * How alike two days are on average (their correlation) within one week and within four weeks.
+ * Rounded up from one person's measured readings, so these are assumptions for anyone else.
+ */
+const WEEK_SIMILARITY = 0.15;
+const MONTH_SIMILARITY = 0.07;
+/** Ordinary variation stays within this many standard errors about 19 times in 20. */
+const STANDARD_ERRORS = 1.96;
+
+/** Variance of an average of similar days, in squared spreads: similar days tell less than separate ones. */
+const averageVariance = (readings: number, similarity: number) => (1 + (readings - 1) * similarity) / readings;
+
+/** How far, in spreads, a week's average must be from the usual level to count as a change. Fewer readings need more. */
+export function weekShiftLimit(readings: number, usualReadings: number): number {
+  return STANDARD_ERRORS * Math.sqrt(averageVariance(readings, WEEK_SIMILARITY) + 1 / usualReadings);
+}
+
+function trendShiftLimit(recent: number, earlier: number): number {
+  return STANDARD_ERRORS * Math.sqrt(averageVariance(recent, MONTH_SIMILARITY) + averageVariance(earlier, MONTH_SIMILARITY));
+}
 
 /** These add up during the day, so today's value is not finished yet. */
 const DAYTIME: ReadonlySet<GuideKey> = new Set(["steps", "stressAvg"]);
@@ -76,9 +92,12 @@ export function averageOf(values: readonly number[], minimum: number): Average |
   return { value: values.reduce((sum, value) => sum + value, 0) / values.length, readings: values.length };
 }
 
-export function compareAverage(value: number, usual: Baseline, key: GuideKey, limit = WEEK_SHIFT_SPREADS): Shift {
-  const distance = (toScale(value, GUIDE_SIGNALS[key]) - usual.scaledCenter) / usual.spread;
-  return distance >= limit ? "higher" : distance <= -limit ? "lower" : "usual";
+const toShift = (distance: number, limit: number): Shift =>
+  distance >= limit ? "higher" : distance <= -limit ? "lower" : "usual";
+
+export function compareAverage(average: Average, usual: Baseline, key: GuideKey): Shift {
+  const distance = (toScale(average.value, GUIDE_SIGNALS[key]) - usual.scaledCenter) / usual.spread;
+  return toShift(distance, weekShiftLimit(average.readings, usual.readings));
 }
 
 /** Whether a shift is in the direction usually read as better recovery. */
@@ -106,7 +125,7 @@ export function describeSignal(days: readonly GuideDay[], key: GuideKey): Signal
     trend = {
       recent,
       earlier,
-      change: distance >= TREND_SHIFT_SPREADS ? "higher" : distance <= -TREND_SHIFT_SPREADS ? "lower" : "usual",
+      change: toShift(distance, trendShiftLimit(recent.readings, earlier.readings)),
     };
   }
   return {
@@ -114,7 +133,7 @@ export function describeSignal(days: readonly GuideDay[], key: GuideKey): Signal
     latest,
     week,
     usual,
-    comparison: week && usual ? compareAverage(week.value, usual, key) : null,
+    comparison: week && usual ? compareAverage(week, usual, key) : null,
     trend,
     yearAgo: averageOf(between(end - 365 - TREND_DAYS, end - 365), MIN_TREND_READINGS),
     weeks: Array.from({ length: CHART_WEEKS }, (_, index) => {

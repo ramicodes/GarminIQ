@@ -116,7 +116,7 @@ export function summarizeWeek(
   const signals = WEEKLY_SIGNALS.map((key): WeekSignal => {
     const average = averageOf(readingsBetween(days, from, days.length, key), MIN_WEEK_READINGS);
     const usual = fitBaseline(readingsBetween(days, from - BASELINE_DAYS, from, key), GUIDE_SIGNALS[key]);
-    return { key, average, usual, shift: average && usual ? compareAverage(average.value, usual, key) : null };
+    return { key, average, usual, shift: average && usual ? compareAverage(average, usual, key) : null };
   });
 
   const inWeek = activities.filter(({ date }) => date >= start && date <= end);
