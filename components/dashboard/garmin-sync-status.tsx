@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { APP_NAME } from "@/lib/site";
 
 const MAX_RATE_LIMIT_WAITS = 3;
 
@@ -63,7 +64,7 @@ export function GarminSyncStatus({
         router.refresh();
       }
     } catch {
-      setError("Could not reach GarminIQ. Progress so far is saved.");
+      setError(`Could not reach ${APP_NAME}. Progress so far is saved.`);
     } finally {
       setWaiting(false);
       setRunning(false);
@@ -93,7 +94,7 @@ export function GarminSyncStatus({
       <div className="mt-5 border-t border-line pt-5">
         <h3 className="text-sm font-semibold">Your stored history</h3>
         <p className="mt-1 text-sm leading-6 text-muted">
-          Everything imported stays in GarminIQ&apos;s own database, even if Garmin later removes it. Nothing here expires.
+          Everything imported stays in {APP_NAME}&apos;s own database, even if Garmin later removes it. Nothing here expires.
         </p>
         <dl className="mt-4 grid gap-3 sm:grid-cols-2">
           <Item label="Oldest data" value={stored.since ?? "Nothing stored yet"} />

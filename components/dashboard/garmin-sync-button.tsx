@@ -4,6 +4,7 @@ import { useState } from "react";
 import { LoaderCircle, RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { APP_NAME } from "@/lib/site";
 
 interface SyncResponse {
   metricsProcessed?: number;
@@ -41,7 +42,7 @@ export function GarminSyncButton({ connected }: { connected: boolean }) {
       }
       router.refresh();
     } catch {
-      setError("Could not reach GarminIQ. Check your connection and try again.");
+      setError(`Could not reach ${APP_NAME}. Check your connection and try again.`);
     } finally {
       setPending(false);
     }

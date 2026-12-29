@@ -4,7 +4,7 @@ import { getServerSession } from "next-auth";
 import { PublicFrame } from "@/components/site/public-frame";
 import { authOptions } from "@/lib/auth";
 import { isPublicRegistrationEnabled } from "@/lib/registration";
-import { APP_NAME } from "@/lib/site";
+import { APP_NAME, APP_TAGLINE } from "@/lib/site";
 import preview from "@/public/overview-sample.png";
 
 export const dynamic = "force-dynamic";
@@ -37,11 +37,11 @@ export default async function HomePage() {
     <PublicFrame>
       <main className="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
         <h1 className="max-w-2xl text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
-          Understand your Garmin data in the context of your own history
+          {APP_TAGLINE}
         </h1>
         <p className="mt-4 max-w-2xl text-base leading-7 text-muted">
-          {APP_NAME} is a private dashboard that brings your activity, sleep and recovery together and shows how each day
-          compares with what is usual for you.
+          {APP_NAME} is a private dashboard that brings your Garmin activity, sleep and recovery data together and shows how each
+          day compares with your own history.
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3">
           <a

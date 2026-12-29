@@ -1,5 +1,6 @@
-/** Public name and address of the app, used by the home and privacy pages. */
-export const APP_NAME = "GarminIQ";
+/** Name, tagline and web address of the app, as shown to people. */
+export const APP_NAME = "Metron";
+export const APP_TAGLINE = "The measure of training and recovery";
 export const APP_HOST = "garminiq.vercel.app";
 
 export interface PolicyFacts {
