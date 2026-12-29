@@ -31,6 +31,8 @@ model User {
   timeZone        String            @default("Asia/Dubai")
   /// Last calendar day covered by an alert check; null until the first one.
   alertsCheckedThrough DateTime?    @db.Date
+  /// Days of imported data to keep; null keeps everything until the user deletes it.
+  retentionDays   Int?
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
   garminConnection GarminConnection?
