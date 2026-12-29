@@ -1,4 +1,6 @@
-# GarminIQ
+# Metron
+
+The measure of training and recovery. Formerly GarminIQ; the repository, web address and internal identifiers keep the old name.
 
 Personal health and fitness analytics dashboard. Includes a PostgreSQL/Prisma model, reproducible correlated demo data, private email/password sign-in, a Garmin Personal API connection, scheduled daily sync, and responsive overview, activities, health trends, and calendar views.
 
@@ -23,7 +25,7 @@ Personal health and fitness analytics dashboard. Includes a PostgreSQL/Prisma mo
    npm run dev
    ```
 
-5. Open `/register` to create an app account, then `/sign-in` to return. Dashboard routes require a GarminIQ account.
+5. Open `/register` to create an app account, then `/sign-in` to return. Dashboard routes require a Metron account.
 
 Local development allows registration by default. In production, public registration is closed unless `ALLOW_PUBLIC_REGISTRATION=true` is explicitly set. The API enforces the same gate as the registration page.
 
@@ -33,9 +35,9 @@ To try the seeded sample profile, set `DEMO_USER_PASSWORD` to a unique password 
 
 ## Garmin Personal API connection
 
-Create a key on the Personal API Key page in Garmin Connect account settings. Garmin shows it once and lets you choose 30, 90, 180 or 365 days of validity. Then open **Settings** in GarminIQ, paste the key and select the same validity.
+Create a key on the Personal API Key page in Garmin Connect account settings. Garmin shows it once and lets you choose 30, 90, 180 or 365 days of validity. Then open **Settings** in Metron, paste the key and select the same validity.
 
-- **Storage:** Garmin access tokens last 24 hours and cannot be refreshed, so GarminIQ stores the API key encrypted with AES-256-GCM and exchanges it for a new token when needed. The key is sent only to Garmin and never logged. Disconnecting deletes the key and token but keeps imported data. You can also revoke the key in Garmin Connect.
+- **Storage:** Garmin access tokens last 24 hours and cannot be refreshed, so Metron stores the API key encrypted with AES-256-GCM and exchanges it for a new token when needed. The key is sent only to Garmin and never logged. Disconnecting deletes the key and token but keeps imported data. You can also revoke the key in Garmin Connect.
 - **Daily sync:** `vercel.json` schedules `/api/cron/garmin-sync` at 05:00 UTC (09:00 in Dubai). It needs `CRON_SECRET`. On another host, send a daily `GET` with `Authorization: Bearer <CRON_SECRET>`.
 - **Recent days:** each sync re-reads the last seven days, and reaches back to the last synced day after an absence. **Sync data** runs the same sync on demand.
 - **History:** a new connection imports the past 365 days with the first daily syncs. **Import full history** in Settings works back from today to the oldest data Garmin has, in ranges of up to 28 days with progress saved after each. It ends when Garmin refuses older dates or after two years without readings. Daily sync continues an unfinished import.
@@ -47,7 +49,7 @@ To check the requests against your own account without a database, run `GARMIN_A
 
 ## Public pages
 
-`/` describes the app to visitors and sends signed-in users to the dashboard. `/privacy` holds the privacy policy. It returns 404 in production, and nothing links to it, until every value in `POLICY_FACTS` in `lib/site.ts` is filled in; in development it shows the gaps highlighted. The name on both pages comes from `APP_NAME` in the same file. Update the policy whenever the app stores new data or shares it with another provider.
+`/` describes the app to visitors and sends signed-in users to the dashboard. `/privacy` holds the privacy policy. It returns 404 in production, and nothing links to it, until every value in `POLICY_FACTS` in `lib/site.ts` is filled in; in development it shows the gaps highlighted. The app's name and tagline come from `APP_NAME` and `APP_TAGLINE` in the same file. Update the policy whenever the app stores new data or shares it with another provider.
 
 ## Dashboard views
 
@@ -57,7 +59,7 @@ To check the requests against your own account without a database, run `GARMIN_A
 - **Metric guide:** view public-health ranges, Garmin score limitations, separate longevity-clinician perspective, and recent readings in profile context. Update optional age, height (cm), weight (kg), and time zone (Asia/Dubai by default), which decides the day that workouts and readings belong to; BMI is derived and is not stored.
 - **Calendar:** browse any stored month and inspect daily activity and health details.
 
-Each view is scoped to the signed-in GarminIQ user. Seed rows are available for the optional `demo@garminiq.local` sample account.
+Each view is scoped to the signed-in Metron user. Seed rows are available for the optional `demo@garminiq.local` sample account.
 
 The Metric guide links current CDC sleep/activity/BMI guidance, MedlinePlus resting-heart-rate reference information, Garmin's Body Battery description, an AASM/Sleep Research Society adult sleep consensus statement, the FDA's pulse-oximeter limitations, and Peter Attia's *Outlive* page as a clearly separated clinician's longevity perspective. It does not infer a universal HRV target or turn Garmin scores into diagnoses or lifespan predictions.
 

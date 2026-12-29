@@ -192,8 +192,10 @@ export default function PrivacyPage() {
           <Section title="Security">
             <p>
               The site is served over HTTPS. Passwords are hashed, and Garmin credentials are encrypted with AES-256-GCM before
-              they are stored. Each account can see only its own data, and repeated sign-in attempts are limited.
+              they are stored. Neon encrypts everything in the database and accepts only encrypted connections. Each account can
+              see only its own data, and repeated sign-in attempts are limited.
             </p>
+            <p>Your data is linked to your account so that we can show it to you, which means it is not anonymous.</p>
             <p>
               No system is completely secure. If a breach affects your data, we will tell you without undue delay, and notify
               Garmin and the authorities where required.

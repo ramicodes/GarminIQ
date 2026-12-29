@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { addDays, dateToKey, DEFAULT_TIME_ZONE, formatDateKey } from "@/lib/dates";
 import { FULL_HISTORY_FLOOR, oldestStoredDay } from "@/lib/garmin/runner";
 import { getPrisma } from "@/lib/prisma";
+import { APP_NAME } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -69,7 +70,7 @@ export default async function SettingsPage() {
       <section className="mt-5 rounded-xl border border-line bg-white p-5 shadow-card sm:p-6">
         <h2 className="text-base font-semibold">Sign-in and Garmin are separate</h2>
         <p className="mt-2 text-sm leading-6 text-muted">
-          Your GarminIQ email and password authenticate you to this app. A Personal API key authorizes Garmin data access; it does not sign you in to Garmin Connect or act as your Garmin password.
+          Your {APP_NAME} email and password authenticate you to this app. A Personal API key authorizes Garmin data access; it does not sign you in to Garmin Connect or act as your Garmin password.
         </p>
       </section>
     </div>
