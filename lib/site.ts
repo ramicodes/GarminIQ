@@ -1,6 +1,6 @@
 /** Name, tagline and web address of the app, as shown to people. */
-export const APP_NAME = "Metron";
-export const APP_TAGLINE = "The measure of training and recovery";
+export const APP_NAME = "Vireo";
+export const APP_TAGLINE = "Your training and recovery trends";
 export const APP_HOST = "garminiq.vercel.app";
 
 export interface PolicyFacts {

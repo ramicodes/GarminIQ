@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 const STORED = [
   ["Account", "Email address, optional name, and a one-way hash of your password. We never store the password itself.", "You"],
-  ["Profile", "Age, height, weight, sex, training background and goal, all optional, and your time zone", "You"],
+  ["Profile", "Age, height, weight, sex, training background and goal, all optional, your time zone, and how long you chose to keep imported data", "You"],
   ["Daily health data", "Steps, active calories, resting heart rate, heart rate variability, sleep duration and score, stress, Body Battery and blood oxygen, where your device records them", "Garmin"],
   ["Activities", "Type, start time, duration, distance, calories, heart rate, training effect and elevation", "Garmin"],
   ["Original Garmin records", "The complete daily summary, sleep, heart rate variability and activity-list entries as Garmin sends them. These contain more detail than the app displays, and an activity entry can include its start location.", "Garmin"],
@@ -148,7 +148,7 @@ export default function PrivacyPage() {
               You choose whether to connect Garmin, and you can disconnect in Settings at any time. Disconnecting deletes the
               stored credentials and stops new data from arriving.{" "}
               <strong className="font-semibold text-ink">It does not delete data already imported</strong>, so that you keep
-              your history. To have that deleted too, contact us.
+              your history. To delete that too, use “Delete imported data” in Settings, which also disconnects Garmin.
             </p>
             <p>
               You can also withdraw {APP_NAME}’s access from your Garmin account. Your use of Garmin’s own services is covered
@@ -159,26 +159,29 @@ export default function PrivacyPage() {
 
           <Section title="How long we keep it">
             <p>
-              We keep your account and imported data until you ask us to delete them. Records stay in {APP_NAME} even if Garmin
-              later removes them, because keeping your long-term history is part of the service.
+              You decide how long imported data is kept. Unless you set a limit, we keep it until you delete it, even if Garmin
+              later removes its own copy. In Settings you can choose to keep only the past 90 days, 180 days or 1 year. Older
+              health data, activities, alerts and Garmin records are then deleted when you save the choice and once a day after
+              that. Your account and profile are kept until you delete your account.
             </p>
             <p>
-              When you ask for deletion, we remove your data from the live database within 30 days. Copies in backups expire
-              within <Fact value={facts.backupRetention} missing="backup retention period" />.
+              When you delete data, it is removed from the live database immediately. Copies in backups expire within{" "}
+              <Fact value={facts.backupRetention} missing="backup retention period" />.
             </p>
           </Section>
 
           <Section title="Your choices and rights">
-            <p>Write to <Contact /> to:</p>
+            <p>In Settings, at any time, you can:</p>
             <List items={[
-              "get a copy of your data",
-              "correct something you cannot change in the app",
-              "delete imported data or your whole account",
-              "withdraw your consent or object to how we use your data",
+              "download your data as a file, including Garmin’s original records",
+              "choose how long imported data is kept",
+              "delete your imported data, or your whole account",
+              "disconnect Garmin, which withdraws your consent to receive new data",
             ]} />
             <p>
-              We will confirm that the request comes from you and answer within 30 days. Depending on where you live, you may
-              have further rights, including the right to complain to your data protection authority.
+              Write to <Contact /> to correct something you cannot change in the app, to object to how we use your data, or if
+              you cannot sign in. We will confirm that the request comes from you and answer within 30 days. Depending on where
+              you live, you may have further rights, including the right to complain to your data protection authority.
             </p>
           </Section>
 
