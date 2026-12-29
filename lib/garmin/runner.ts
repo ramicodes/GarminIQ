@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { refreshAlerts } from "@/lib/alert-store";
 import { addDays, dateFromKey, dateToKey, localDateKey } from "@/lib/dates";
 import { exchangeGarminPersonalApiKey, GarminPersonalApiError } from "@/lib/garmin/personal-api";
+import { applyRetention, retentionCutoff } from "@/lib/retention";
 import {
   fetchGarminSyncResponses,
   GarminSyncError,
@@ -27,8 +28,8 @@ const TOKEN_MARGIN_MS = 5 * 60_000;
 const LOCK_MS = 6 * 60_000;
 const MAX_GAP_ATTEMPTS = 5;
 const GAP_WINDOWS_PER_RUN = 2;
-/** Prisma cancels a transaction after 5 seconds, and every write is a round trip to the database. */
-const WRITES_PER_TRANSACTION = 10;
+/** Prisma cancels a transaction after 5 seconds, and every write is a round trip to the database. One more checks the connection. */
+const WRITES_PER_TRANSACTION = 9;
 
 export interface SyncOptions {
   now?: Date;
@@ -81,7 +82,7 @@ export function initialSyncState(today: string) {
 async function loadConnection(database: PrismaClient, userId: string) {
   const connection = await database.garminConnection.findUnique({
     where: { userId },
-    include: { user: { select: { timeZone: true } } },
+    include: { user: { select: { timeZone: true, retentionDays: true } } },
   });
   if (!connection) throw new GarminSyncError("Connect Garmin in Settings before syncing.", 409);
   return connection;
@@ -113,6 +114,10 @@ class Session {
 
   get timeZone() {
     return this.connection.user.timeZone;
+  }
+
+  get connectionId() {
+    return this.connection.id;
   }
 
   private async renewToken() {
@@ -159,6 +164,23 @@ class Session {
 }
 
 const hasReading = (values: object) => Object.values(values).some((value) => value > 0);
+
+/**
+ * Saves imported data only while the connection it came through exists, so a running import cannot restore data the
+ * user just deleted. Every transaction that stores imported data must go through here.
+ */
+async function saveWhileConnected(database: PrismaClient, session: Session, writes: Prisma.PrismaPromise<unknown>[]) {
+  const where = { id: session.connectionId };
+  try {
+    await database.$transaction([
+      database.garminConnection.update({ where, data: { lastAttemptAt: new Date() }, select: { id: true } }),
+      ...writes,
+    ]);
+  } catch (error) {
+    if (await database.garminConnection.findUnique({ where, select: { id: true } })) throw error;
+    throw new GarminSyncError("Garmin was disconnected during the sync.", 409);
+  }
+}
 
 /**
  * Imports one range. Failed sources are recorded as gaps; successful ones clear theirs.
@@ -233,9 +255,9 @@ async function importWindow(
   }
   // Each write can safely be repeated, so a range that fails partway is simply read again. Gaps change only once its data is in.
   for (let from = 0; from < writes.length; from += WRITES_PER_TRANSACTION) {
-    await database.$transaction(writes.slice(from, from + WRITES_PER_TRANSACTION));
+    await saveWhileConnected(database, session, writes.slice(from, from + WRITES_PER_TRANSACTION));
   }
-  await database.$transaction(gapWrites);
+  await saveWhileConnected(database, session, gapWrites);
 
   if (fetched.rateLimited) {
     // What arrived is saved, but progress is not advanced, so this range is read again.
@@ -258,6 +280,9 @@ function addResult(total: GarminSyncResult, part: GarminSyncResult) {
 async function checkAlerts(database: PrismaClient, userId: string, now?: Date) {
   try {
     await refreshAlerts(database, userId, now);
+    // The data may have been deleted while the check ran.
+    const reading = await database.dailyMetric.findFirst({ where: { userId }, select: { id: true } });
+    if (!reading) await database.anomalyAlert.deleteMany({ where: { userId } });
   } catch (error) {
     console.error("Alert check failed.", error instanceof Error ? error.name : "UnknownError");
   }
@@ -311,7 +336,9 @@ async function withSyncLock<T>(
 export function syncRecentGarminData(database: PrismaClient, userId: string, options: SyncOptions = {}) {
   return withSyncLock(database, userId, options, async (session, connection): Promise<GarminSyncResult> => {
     const today = localDateKey(options.now ?? new Date(), session.timeZone);
-    const start = recentRangeStart(today, connection.syncedThrough ? dateToKey(connection.syncedThrough) : null);
+    const cutoff = retentionCutoff(today, connection.user.retentionDays);
+    const missedFrom = recentRangeStart(today, connection.syncedThrough ? dateToKey(connection.syncedThrough) : null);
+    const start = cutoff && cutoff > missedFrom ? cutoff : missedFrom;
     const total: GarminSyncResult = { metricsProcessed: 0, activitiesProcessed: 0, warnings: [] };
 
     for (const [index, window] of splitWindows(start, today).entries()) {
@@ -373,15 +400,23 @@ export function importGarminHistory(database: PrismaClient, userId: string, opti
     const total: GarminSyncResult = { metricsProcessed: 0, activitiesProcessed: 0, warnings: [] };
     const today = localDateKey(options.now ?? new Date(), session.timeZone);
     const yearAgo = addDays(today, -HISTORY_DAYS);
+    const cutoff = retentionCutoff(today, connection.user.retentionDays);
     let historyStart = connection.historyStart ? dateToKey(connection.historyStart) : null;
     let nextEnd = connection.historyNextEnd ? dateToKey(connection.historyNextEnd) : null;
     if (options.full) {
-      historyStart = FULL_HISTORY_FLOOR;
+      historyStart = cutoff ?? FULL_HISTORY_FLOOR;
       nextEnd = dateToKey(initialSyncState(today).historyNextEnd);
       await database.garminConnection.updateMany({
         where: { userId },
         data: { historyStart: dateFromKey(historyStart), historyNextEnd: dateFromKey(nextEnd) },
       });
+    }
+
+    // Nothing older than the retention limit is fetched.
+    if (cutoff && historyStart && historyStart < cutoff) historyStart = cutoff;
+    if (cutoff && nextEnd && nextEnd < cutoff) {
+      nextEnd = null;
+      await database.garminConnection.updateMany({ where: { userId }, data: { historyNextEnd: null } });
     }
 
     while (historyStart && nextEnd) {
@@ -407,6 +442,8 @@ export function importGarminHistory(database: PrismaClient, userId: string, opti
       if (nextEnd) await pause(options.pauseMs ?? HISTORY_PAUSE_MS);
       if (nextEnd && Date.now() - startedAt >= (options.budgetMs ?? 20_000)) break;
     }
+    // The limit may have been set while this import was running.
+    await applyRetention(database, userId, options.now);
     if (connection.historyNextEnd && !nextEnd) await checkAlerts(database, userId, options.now);
     return { ...total, complete: nextEnd === null, nextEnd };
   }, true);

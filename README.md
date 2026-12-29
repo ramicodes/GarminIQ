@@ -41,7 +41,7 @@ Create a key on the Personal API Key page in Garmin Connect account settings. Ga
 - **Daily sync:** `vercel.json` schedules `/api/cron/garmin-sync` at 05:00 UTC (09:00 in Dubai). It needs `CRON_SECRET`. On another host, send a daily `GET` with `Authorization: Bearer <CRON_SECRET>`.
 - **Recent days:** each sync re-reads the last seven days, and reaches back to the last synced day after an absence. **Sync data** runs the same sync on demand.
 - **History:** a new connection imports the past 365 days with the first daily syncs. **Import full history** in Settings works back from today to the oldest data Garmin has, in ranges of up to 28 days with progress saved after each. It ends when Garmin refuses older dates or after two years without readings. Daily sync continues an unfinished import.
-- **Archive:** imported data has no expiry and no sync deletes it. Besides the values shown in the app, `garmin_records` keeps Garmin's complete daily summary, sleep, HRV and activity-list rows as JSON. Later syncs add or update values, but a value Garmin stops sending never erases a stored one. Activity rows can include the start location. Minute-by-minute data and FIT files are not kept. The archive is only as durable as the database, so keep provider backups on.
+- **Archive:** imported data has no expiry unless the user sets one (see [Your data](#your-data)), and no sync deletes it. Besides the values shown in the app, `garmin_records` keeps Garmin's complete daily summary, sleep, HRV and activity-list rows as JSON. Later syncs add or update values, but a value Garmin stops sending never erases a stored one. Activity rows can include the start location. Minute-by-minute data and FIT files are not kept. The archive is only as durable as the database, so keep provider backups on.
 - **Gaps:** if Garmin fails to return one data source, the affected days are recorded, shown in Settings and retried up to five times. Missing values stay missing rather than becoming zero.
 - **Warnings:** the dashboard shows a notice when a sync fails, the key is within seven days of expiring, or nothing has synced for two days.
 
@@ -50,6 +50,17 @@ To check the requests against your own account without a database, run `GARMIN_A
 ## Public pages
 
 `/` describes the app to visitors and sends signed-in users to the dashboard. `/privacy` holds the privacy policy. It returns 404 in production, and nothing links to it, until every value in `POLICY_FACTS` in `lib/site.ts` is filled in; in development it shows the gaps highlighted. The app's name and tagline come from `APP_NAME` and `APP_TAGLINE` in the same file. Update the policy whenever the app stores new data or shares it with another provider.
+
+## Your data
+
+Each user controls their own data under **Settings > Your data**.
+
+- **Retention** (`lib/retention.ts`): no time limit (the default, stored as null), 90 days, 180 days or 1 year. A limit covers daily metrics, activities, alerts, sync gaps and Garmin's original rows, but not the profile. Choosing one that would delete stored data shows how much and asks first. It is applied on saving and then by the daily job, so it needs `CRON_SECRET`. Syncs and imports fetch nothing older than the limit.
+- **Download** (`/api/data/export`): one JSON file, streamed, with everything stored about the account except the password hash and Garmin credentials.
+- **Deletion** (`/api/data/delete`): either the imported data, which also disconnects Garmin so the next sync cannot restore it, or the whole account. Both need the password and take effect immediately. An import running at that moment is stopped.
+- **Backups:** deleted rows remain in the database provider's backups until those expire. On Neon that is the project's history window (Settings > Postgres) plus any snapshots.
+
+What is encrypted: the Garmin API key and access token are encrypted by the app with AES-256-GCM, and passwords are bcrypt hashes. Health data, profile, name and email are ordinary columns, protected by the database provider's storage encryption and TLS, not by the app. The data is linked to an account, so it is not anonymized.
 
 ## Dashboard views
 
@@ -83,7 +94,7 @@ The weights and limits are design choices tested on simulated data, not validate
 - Never run `npm run db:seed` in production. The seed program refuses to run when `NODE_ENV=production`.
 - Keep `ALLOW_PUBLIC_REGISTRATION` unset or false for a private deployment. Provision the owner through `/owner-setup` with a one-time `OWNER_BOOTSTRAP_TOKEN`; remove the token after the unique database claim is created.
 - Sign-in, public registration, and owner setup use shared PostgreSQL fixed-window counters (15 minutes): login is limited to 10 attempts per email and 60 per client IP; registration to 3 per email and 10 per IP; owner setup to 3 per email and 5 per IP. Keys are HMAC-SHA-256 digests using `NEXTAUTH_SECRET`; raw email addresses and IPs are not stored in the limiter table. The counter write is an atomic PostgreSQL upsert, not process memory, so Vercel instances/regions share limits. Counters are opportunistically pruned after expiry. This limiter fails closed if PostgreSQL or `NEXTAUTH_SECRET` is unavailable. Vercel overwrites `X-Forwarded-For` with the public client address; deployments behind another proxy must preserve a trusted proxy chain. A Vercel Firewall rule on `/api/auth/*` can add upstream protection, but its counters are per-region and are supplementary.
-- Before enabling public sign-up, add email verification/account recovery and publish a privacy notice plus user data export/deletion process. The current app does not provide these controls.
+- Before enabling public sign-up, add email verification and account recovery, and publish the privacy notice. The current app does not provide the first two.
 - Provision encrypted backups and point-in-time recovery with an explicit retention policy, restrict database and Vercel project access, and verify restore procedures. Health records are user-scoped in queries; the database provider remains responsible for storage encryption and backup security.
 - Set `CRON_SECRET` to at least 16 random letters and numbers for daily sync. Vercel applies changes to it on the next deployment.
 

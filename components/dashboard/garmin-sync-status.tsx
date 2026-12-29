@@ -17,6 +17,7 @@ export function GarminSyncStatus({
   keyExpiry,
   stored,
   history,
+  retentionDays,
   gaps,
 }: {
   lastSync: string | null;
@@ -24,6 +25,8 @@ export function GarminSyncStatus({
   stored: { since: string | null; days: number; activities: number; records: number };
   /** `reached` is the oldest day an unfinished import has covered, or null when none is pending. */
   history: { full: boolean; reached: string | null };
+  /** Null keeps everything. */
+  retentionDays: number | null;
   gaps: Array<{ source: string; days: number }>;
 }) {
   const router = useRouter();
@@ -32,6 +35,10 @@ export function GarminSyncStatus({
   const [error, setError] = useState("");
   const [waiting, setWaiting] = useState(false);
   const pending = history.reached !== null;
+  const period = retentionDays === 365 ? "past year" : `past ${retentionDays} days`;
+  const startLabel = retentionDays === null
+    ? (history.full ? (pending ? "Continue full history" : "Full history imported") : "Import full history")
+    : (pending ? "Continue import" : `Import the ${period}`);
 
   async function importHistory(startOver: boolean) {
     stopRequested.current = false;
@@ -94,7 +101,9 @@ export function GarminSyncStatus({
       <div className="mt-5 border-t border-line pt-5">
         <h3 className="text-sm font-semibold">Your stored history</h3>
         <p className="mt-1 text-sm leading-6 text-muted">
-          Everything imported stays in {APP_NAME}&apos;s own database, even if Garmin later removes it. Nothing here expires.
+          {retentionDays === null
+            ? `Everything imported stays in ${APP_NAME}'s own database until you delete it, even if Garmin later removes it.`
+            : `You chose to keep the ${period}. Older data is deleted once a day; you can change this under Your data.`}
         </p>
         <dl className="mt-4 grid gap-3 sm:grid-cols-2">
           <Item label="Oldest data" value={stored.since ?? "Nothing stored yet"} />
@@ -110,8 +119,8 @@ export function GarminSyncStatus({
           </p>
         )}
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Button onClick={() => importHistory(!history.full)} disabled={running || (history.full && !pending)} aria-busy={running}>
-            {running ? "Importing…" : history.full ? (pending ? "Continue full history" : "Full history imported") : "Import full history"}
+          <Button onClick={() => importHistory(retentionDays === null ? !history.full : !pending)} disabled={running || (history.full && !pending)} aria-busy={running}>
+            {running ? "Importing…" : startLabel}
           </Button>
           {history.full && !pending && !running && (
             <Button variant="outline" onClick={() => importHistory(true)}>Check again</Button>
@@ -119,7 +128,7 @@ export function GarminSyncStatus({
           {running && <Button variant="outline" onClick={() => { stopRequested.current = true; }}>Pause</Button>}
         </div>
         <p className="mt-3 text-xs leading-5 text-muted">
-          Works back to the oldest data Garmin still has, which can take several minutes. Progress is saved, and daily sync continues it if you leave.
+          {retentionDays === null ? "Works back to the oldest data Garmin still has, which can take several minutes." : "Works back to the oldest day you chose to keep."} Progress is saved, and daily sync continues it if you leave.
         </p>
       </div>
       {error && <p role="alert" className="mt-4 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
