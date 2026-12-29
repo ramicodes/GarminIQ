@@ -1,5 +1,5 @@
 /**
- * Checks Vireo's requests against a real Garmin account without a database.
+ * Checks Cadurel's requests against a real Garmin account without a database.
  * Prints field names, counts and dates without sleep or HRV only, never readings, the key or the token.
  *
  *   GARMIN_API_KEY=... npm run garmin:check
@@ -8,7 +8,7 @@ import { addDays, DEFAULT_TIME_ZONE, localDateKey } from "../lib/dates";
 import { exchangeGarminPersonalApiKey } from "../lib/garmin/personal-api";
 import { fetchGarminSyncResponses, mapGarminSyncResponses } from "../lib/garmin/sync";
 
-/** Rows Garmin sent, so an absent reading can be told apart from one Vireo failed to read. */
+/** Rows Garmin sent, so an absent reading can be told apart from one Cadurel failed to read. */
 function rowCount(response: unknown): number {
   if (Array.isArray(response)) return response.length;
   if (typeof response !== "object" || response === null) return 0;
