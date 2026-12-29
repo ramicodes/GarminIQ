@@ -58,7 +58,7 @@ function Tile({ title, unit, color, values, headline, format, dots = false, unfi
       <div className="truncate text-xs text-muted">
         {chosen ? `${formatDateKey(chosen[0], { weekday: "long" })}${unfinished && active === values.length - 1 ? " so far" : ""}` : unit}
       </div>
-      <div className={`mt-4 flex h-24 gap-1 sm:gap-2 ${SIGNAL_TEXT[color]}`} onPointerLeave={() => setActive(null)}>
+      <div className={`mt-4 flex h-24 max-sm:-mx-3.5 sm:gap-2 ${SIGNAL_TEXT[color]}`} onPointerLeave={() => setActive(null)}>
         {values.map(([date, value], index) => (
           <button
             key={date}
@@ -68,14 +68,14 @@ function Tile({ title, unit, color, values, headline, format, dots = false, unfi
             onFocus={() => setActive(index)}
             onBlur={() => setActive(null)}
             onClick={() => setActive(index)}
-            className="flex min-w-0 flex-1 cursor-default flex-col rounded-md"
+            className="flex min-w-0 flex-1 cursor-default flex-col rounded-md max-sm:px-0.5"
           >
             <span className="relative block w-full flex-1">
               {value === null ? <span className="absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-line" /> : dots ? (
                 <span className="pop absolute left-1/2 size-3 -translate-x-1/2 rounded-full bg-current" style={{ bottom: `${height(value)}%`, animationDelay: `${index * 50}ms`, opacity: active === null || active === index ? 1 : 0.45 }} />
               ) : (
                 <span
-                  className="grow absolute inset-x-0 bottom-0 rounded-t-md rounded-b-sm bg-current transition-opacity"
+                  className="bar-in absolute inset-x-0 bottom-0 rounded-t-md rounded-b-sm bg-current transition-opacity"
                   style={{ height: `${height(value)}%`, animationDelay: `${index * 50}ms`, opacity: active === null ? (unfinished && index === values.length - 1 ? 0.45 : 0.9) : active === index ? 1 : 0.4 }}
                 />
               )}

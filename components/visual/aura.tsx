@@ -52,7 +52,23 @@ function compile(gl: WebGLRenderingContext) {
   return gl.getProgramParameter(program!, gl.LINK_STATUS) ? program : null;
 }
 
+const tint = (color: string, alpha: number) => `rgb(var(--${color}) / ${alpha})`;
+const stillField = ([a, b, c]: readonly string[]) =>
+  `radial-gradient(60% 55% at 12% 0%, ${tint(a, 0.22)}, transparent), radial-gradient(55% 60% at 95% 12%, ${tint(b, 0.2)}, transparent), radial-gradient(60% 50% at 60% 100%, ${tint(c, 0.12)}, transparent)`;
+const stillOrb = ([a, b]: readonly string[]) =>
+  `radial-gradient(closest-side, transparent 48%, ${tint(b, 0.35)} 62%, ${tint(a, 0.75)} 73%, ${tint(a, 0.2)} 86%, transparent)`;
+
 const FRAME_MS = 1000 / 30;
+/** A device that needs longer than this for many frames gets a still picture instead of a slow page. */
+const SLOW_DRAW_MS = 8;
+const MAX_SLOW_FRAMES = 6;
+
+/** True when the browser imitates a graphics chip in software. */
+function drawnByProcessor(gl: WebGLRenderingContext) {
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+}
 
 /**
  * Decoration only: hidden from screen readers and still when the person prefers less motion.
@@ -71,9 +87,10 @@ export function Aura({ colors, variant = "field", className }: {
   useEffect(() => {
     const canvas = canvasRef.current;
     const gl = canvas?.getContext("webgl", { antialias: false, premultipliedAlpha: true, powerPreference: "low-power" });
-    const program = gl && compile(gl);
-    // Without WebGL the plain page background remains.
+    const program = gl && !drawnByProcessor(gl) && compile(gl);
+    // Without a graphics chip, drawing would slow the whole page, so the still colours below remain.
     if (!canvas || !gl || !program) return;
+    canvas.style.backgroundImage = "none";
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -85,15 +102,19 @@ export function Aura({ colors, variant = "field", className }: {
 
     const styles = getComputedStyle(document.documentElement);
     const read = (name: string) => styles.getPropertyValue(`--${name}`).trim().split(/\s+/).map((part) => Number(part) / 255);
+    let base = read("canvas");
+    let targets = colorsRef.current.map(read);
     const shown = colorsRef.current.map(read);
     const still = matchMedia("(prefers-reduced-motion: reduce)");
     let visible = true;
     let frame = 0;
     let last = 0;
+    let slowFrames = 0;
+    const isStill = () => still.matches || slowFrames >= MAX_SLOW_FRAMES;
 
     const draw = (now: number) => {
       // The wide field is soft anyway, so it is drawn small and stretched.
-      const scale = variant === "field" ? 0.35 : Math.min(devicePixelRatio, 2);
+      const scale = variant === "field" ? 0.25 : Math.min(devicePixelRatio, 1.5);
       const width = Math.max(1, Math.round(canvas.clientWidth * scale));
       const height = Math.max(1, Math.round(canvas.clientHeight * scale));
       if (canvas.width !== width || canvas.height !== height) {
@@ -101,15 +122,15 @@ export function Aura({ colors, variant = "field", className }: {
         canvas.height = height;
       }
       gl.viewport(0, 0, width, height);
-      colorsRef.current.map(read).forEach((target, index) => {
+      targets.forEach((target, index) => {
         // Colours drift to a new selection instead of jumping.
-        shown[index] = shown[index].map((value, channel) => value + (target[channel] - value) * (still.matches ? 1 : 0.08));
+        shown[index] = shown[index].map((value, channel) => value + (target[channel] - value) * (isStill() ? 1 : 0.08));
       });
       gl.uniform2f(places.size, width, height);
       gl.uniform1f(places.time, still.matches ? 20 : 20 + now / 1000);
       gl.uniform1f(places.light, document.documentElement.dataset.theme === "light" ? 1 : 0);
       gl.uniform1f(places.orb, variant === "orb" ? 1 : 0);
-      gl.uniform3fv(places.base, read("canvas"));
+      gl.uniform3fv(places.base, base);
       gl.uniform3fv(places.a, shown[0]);
       gl.uniform3fv(places.b, shown[1]);
       gl.uniform3fv(places.c, shown[2]);
@@ -119,20 +140,32 @@ export function Aura({ colors, variant = "field", className }: {
       frame = requestAnimationFrame(loop);
       if (!visible || now - last < FRAME_MS) return;
       last = now;
+      const began = performance.now();
       draw(now);
+      if (performance.now() - began > SLOW_DRAW_MS) slowFrames += 1;
+      if (isStill()) {
+        cancelAnimationFrame(frame);
+        redraw();
+      }
     };
     const redraw = () => draw(last);
     const start = () => {
       cancelAnimationFrame(frame);
-      if (still.matches) redraw();
+      if (isStill()) redraw();
       else frame = requestAnimationFrame(loop);
     };
-    start();
+    // Begins once the page itself is ready to use.
+    const idle = typeof requestIdleCallback === "function" ? requestIdleCallback(start, { timeout: 1500 }) : null;
+    if (idle === null) start();
 
     const sight = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; });
     sight.observe(canvas);
     // While animating, the next frame picks these up; while still, one redraw does.
-    const onChange = () => { if (still.matches) redraw(); };
+    const onChange = () => {
+      base = read("canvas");
+      targets = colorsRef.current.map(read);
+      if (isStill()) redraw();
+    };
     const theme = new MutationObserver(onChange);
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     const resize = new ResizeObserver(onChange);
@@ -140,6 +173,7 @@ export function Aura({ colors, variant = "field", className }: {
     canvas.addEventListener("aura:colors", onChange);
     still.addEventListener("change", start);
     return () => {
+      if (idle !== null) cancelIdleCallback(idle);
       cancelAnimationFrame(frame);
       sight.disconnect();
       theme.disconnect();
@@ -152,5 +186,5 @@ export function Aura({ colors, variant = "field", className }: {
   const key = colors.join();
   useEffect(() => { canvasRef.current?.dispatchEvent(new Event("aura:colors")); }, [key]);
 
-  return <canvas ref={canvasRef} aria-hidden="true" className={className} />;
+  return <canvas ref={canvasRef} aria-hidden="true" className={className} style={{ backgroundImage: variant === "field" ? stillField(colors) : stillOrb(colors) }} />;
 }

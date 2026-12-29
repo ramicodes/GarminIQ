@@ -98,8 +98,8 @@ export function ProfileEditor({
   const inputClass = "mt-1 h-10 w-full rounded-control border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
 
   return (
-    <section className="panel p-5 sm:p-6">
-      <h2 className="text-base font-semibold">Your context</h2>
+    <section id="profile" className="mb-5 scroll-mt-24 panel p-5 sm:p-8">
+      <h2 className="text-xl font-semibold tracking-tight">Your profile</h2>
       <p className="mt-1 text-sm leading-5 text-muted">
         Add optional profile details. They stay with your {APP_NAME} account and are not read from Garmin.
       </p>
@@ -181,7 +181,7 @@ export function ProfileEditor({
           {errors.timeZone && <span id="timeZone-error" className="mt-1 block text-xs text-danger">{errors.timeZone}</span>}
         </label>
         {bmi !== null && (
-          <p className="mt-4 rounded-control bg-canvas px-3 py-2.5 text-sm" aria-live="polite">
+          <p className="mt-4 rounded-control bg-canvas/60 px-4 py-3 text-sm" aria-live="polite">
             <span className="font-semibold">Calculated BMI: {bmi.toFixed(1)}</span>
             <span className="ml-2 text-muted">
               {bmiCategory ?? "BMI categories for people under 20 require age- and sex-specific percentiles."}

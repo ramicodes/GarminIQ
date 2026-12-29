@@ -1,10 +1,11 @@
 "use client";
 
 import { X, ZoomOut } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { Area, Bar, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useMood, type Mood } from "@/components/visual/backdrop";
-import { RangeBar } from "@/components/visual/range-bar";
+import { useMood } from "@/components/visual/backdrop";
+import { DayReadings, TREND_MOODS } from "@/components/dashboard/day-readings";
 import { addDays, dateFromKey, formatDateKey } from "@/lib/dates";
 import { formatGuideValue, GUIDE_SIGNALS, guideLink, type Shift } from "@/lib/guide";
 import { standing, STANDING_TEXT } from "@/lib/today";
@@ -16,9 +17,6 @@ export interface WeekVerdict {
   comparison: Shift | null;
 }
 
-const MOODS: Record<TrendKey, Mood> = {
-  hrvMs: "heart", restingHeartRateBpm: "heart", sleepDurationMin: "sleep", sleepScore: "sleep", steps: "move", stressAvg: "ready",
-};
 /** Shared by both charts so that a day sits at the same place in each. */
 const AXIS_PADDING = { left: 8, right: 8 };
 const MIN_ZOOM_DAYS = 7;
@@ -39,10 +37,12 @@ export function HealthTrendsExplorer({ data, verdicts, initialMeasure, initialRa
   const [zoom, setZoom] = useState<[number, number] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [drag, setDrag] = useState<[string, string] | null>(null);
-  const color = `rgb(var(--${MOODS[measure]}))`;
-  useMood(MOODS[measure]);
+  const color = `rgb(var(--${TREND_MOODS[measure]}))`;
+  useMood(TREND_MOODS[measure]);
 
-  const [from, to] = zoom ?? [startOf(range), last];
+  // "All" begins with the first reading, because some measures start years after others.
+  const firstReading = Math.max(0, data.series[measure].values.findIndex((value) => value !== null));
+  const [from, to] = zoom ?? [Math.min(range === Infinity ? firstReading : startOf(range), Math.max(0, last - MIN_ZOOM_DAYS + 1)), last];
   const points = useMemo(() => trendPoints(data, measure, from, to), [data, from, measure, to]);
   const period = useMemo(() => comparePeriods(data, measure, from, to), [data, from, measure, to]);
   const weekly = points.length > 0 && points[0].from !== points[0].to;
@@ -88,7 +88,7 @@ export function HealthTrendsExplorer({ data, verdicts, initialMeasure, initialRa
     <div className="space-y-5 sm:space-y-6">
       <Summary measure={measure} verdict={verdicts[measure]} />
 
-      <div role="group" aria-label="Health measure" className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 pt-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:px-0 lg:grid-cols-6">
+      <div role="group" aria-label="Health measure" className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 pt-1 sm:mx-0 sm:grid sm:overflow-visible sm:grid-cols-3 sm:px-0 lg:grid-cols-6">
         {TREND_KEYS.map((key) => (
           <MeasureCard key={key} measure={key} data={data} from={from} to={to} selected={measure === key} onSelect={() => choose(key)} />
         ))}
@@ -100,7 +100,7 @@ export function HealthTrendsExplorer({ data, verdicts, initialMeasure, initialRa
             <div className="text-sm text-muted">Average, {formatDateKey(addDays(data.start, from), { month: "short", day: "numeric", year: "numeric" })} to {formatDateKey(addDays(data.start, to), { month: "short", day: "numeric", year: "numeric" })}</div>
             <div className="mt-1 text-5xl font-semibold tabular-nums tracking-[-0.04em]">{period.average === null ? "—" : format(period.average)}</div>
             <div className="mt-2 text-sm text-muted">
-              {from === 0
+              {from <= firstReading
                 ? "Your whole history"
                 : difference === null
                 ? "Not enough earlier readings to compare with"
@@ -199,7 +199,18 @@ export function HealthTrendsExplorer({ data, verdicts, initialMeasure, initialRa
         )}
       </section>
 
-      {selected && <DayDetails data={data} index={indexOf(selected)} onClose={() => setSelected(null)} />}
+      {selected && (
+        <section aria-live="polite" className="rise panel p-5 sm:p-8">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 className="text-2xl font-semibold tracking-tight">{longDate(selected)}</h2>
+              <Link href={`/dashboard/calendar?d=${selected}`} className="mt-1 inline-block text-sm font-semibold text-primary hover:underline">Open this day in the calendar</Link>
+            </div>
+            <button type="button" aria-label="Close day details" onClick={() => setSelected(null)} className="grid size-10 place-items-center rounded-full text-muted hover:bg-primary-soft hover:text-ink"><X size={18} /></button>
+          </div>
+          <div className="mt-6"><DayReadings data={data} index={indexOf(selected)} className="sm:grid-cols-2 lg:grid-cols-3" /></div>
+        </section>
+      )}
       <p className="text-xs leading-5 text-muted">
         Training and a change in a reading can happen together without one causing the other. This describes your readings and is not medical advice.{" "}
         <a href={guideLink(measure)} className="font-semibold text-primary hover:underline">What {lowerLabel(measure)} {measure === "steps" ? "mean" : "means"}</a>
@@ -253,7 +264,7 @@ function MeasureCard({ measure, data, from, to, selected, onSelect }: {
       <span className="block truncate text-xs font-medium text-muted">{GUIDE_SIGNALS[measure].label}</span>
       <span className="mt-1 block text-xl font-semibold tabular-nums tracking-tight">{average === null ? "—" : formatGuideValue(average, measure)}</span>
       <svg viewBox="-2 0 104 34" preserveAspectRatio="none" className="mt-3 h-9 w-full" aria-hidden="true">
-        <path d={path} fill="none" stroke={`rgb(var(--${MOODS[measure]}))`} strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        <path d={path} fill="none" stroke={`rgb(var(--${TREND_MOODS[measure]}))`} strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </svg>
     </button>
   );
@@ -272,39 +283,5 @@ function PointTooltip({ active, payload, measure, weekly }: { active?: boolean; 
       {!weekly && average !== null && <div className="tabular-nums">7-day average {formatGuideValue(average, measure)}</div>}
       {trainingMinutes ? <div className="tabular-nums">Training {minutesText(trainingMinutes)}</div> : null}
     </div>
-  );
-}
-
-function DayDetails({ data, index, onClose }: { data: TrendData; index: number; onClose: () => void }) {
-  const training = data.trainingMinutes[index];
-  return (
-    <section aria-live="polite" className="rise panel p-5 sm:p-8">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight">{longDate(addDays(data.start, index))}</h2>
-          <p className="mt-1 text-sm text-muted">{training === null ? "Nothing recorded" : training ? `${minutesText(training)} of training` : "No workout"}</p>
-        </div>
-        <button type="button" aria-label="Close day details" onClick={onClose} className="grid size-10 place-items-center rounded-full text-muted hover:bg-primary-soft hover:text-ink"><X size={18} /></button>
-      </div>
-      <dl className="mt-6 grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
-        {TREND_KEYS.map((key) => {
-          const { values, low, high } = data.series[key];
-          const [value, from, to] = [values[index], low[index], high[index]];
-          const usual = from !== null && to !== null ? `Usually ${formatGuideValue(from, key)} to ${formatGuideValue(to, key)}` : "Learning your usual";
-          return (
-            <div key={key}>
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-sm text-muted">{GUIDE_SIGNALS[key].label}</dt>
-                <dd className="text-lg font-semibold tabular-nums">{value === null ? "No reading" : formatGuideValue(value, key)}</dd>
-              </div>
-              <dd className="mt-2">
-                {from !== null && to !== null && <RangeBar value={value} low={from} high={to} color={MOODS[key]} label={usual} />}
-                <span className="mt-2 block text-xs text-muted">{usual}</span>
-              </dd>
-            </div>
-          );
-        })}
-      </dl>
-    </section>
   );
 }

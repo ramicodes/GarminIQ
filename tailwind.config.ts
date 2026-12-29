@@ -11,7 +11,7 @@ const config: Config = {
       colors: tokens(
         "ink", "muted", "canvas", "surface", "line",
         "primary", "primary-soft", "primary-mid", "primary-border", "on-primary",
-        "ready", "sleep", "heart", "move",
+        "ready", "sleep", "heart", "move", "walk",
         "info", "info-soft", "warning", "warning-soft", "danger", "danger-soft",
       ),
       borderRadius: { card: "24px", control: "12px" },

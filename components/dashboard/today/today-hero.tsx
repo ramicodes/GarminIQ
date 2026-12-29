@@ -12,9 +12,9 @@ import { guideLink } from "@/lib/guide";
 import { TYPICAL_SCORE, type Readiness, type ReadinessPart } from "@/lib/readiness";
 import { standing, STANDING_TEXT, type HistoryDay } from "@/lib/today";
 
-type View = "score" | SignalKey;
+export type HaloView = "score" | SignalKey;
 
-const MOODS: Record<View, Mood> = {
+export const HALO_MOODS: Record<HaloView, Mood> = {
   score: "ready", hrvMs: "heart", restingHeartRateBpm: "heart", sleepScore: "sleep", sleepDurationMin: "sleep",
 };
 const ORB: Record<Mood, readonly [string, string, string]> = {
@@ -81,8 +81,8 @@ export function TodayHero({ greeting, dateLabel, readiness, history }: {
   readiness: Readiness;
   history: HistoryDay[];
 }) {
-  const [view, setView] = useState<View>("score");
-  useMood(MOODS[view]);
+  const [view, setView] = useState<HaloView>("score");
+  useMood(HALO_MOODS[view]);
   const part = readiness.parts.find((item) => item.key === view) ?? null;
   return (
     <section aria-label="Today" className="grid items-center gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(420px,540px)] xl:grid-cols-[minmax(0,1fr)_540px_minmax(0,300px)]">
@@ -117,7 +117,7 @@ export function TodayHero({ greeting, dateLabel, readiness, history }: {
   );
 }
 
-function SignalButton({ part, selected, delay, onSelect }: { part: ReadinessPart; selected: boolean; delay: number; onSelect: () => void }) {
+export function SignalButton({ part, selected, delay, onSelect }: { part: ReadinessPart; selected: boolean; delay: number; onSelect: () => void }) {
   const { key, value, baseline, points } = part;
   const high = baseline && Math.min(baseline.high, SIGNALS[key].plausible[1]);
   const status = value === null ? "No reading" : baseline ? STANDING_TEXT[standing(value, baseline.low, high!)] : "Learning your usual";
@@ -137,7 +137,7 @@ function SignalButton({ part, selected, delay, onSelect }: { part: ReadinessPart
       <span className="mt-1 block text-2xl font-semibold tabular-nums tracking-tight">{value === null ? "—" : formatReading(value, key)}</span>
       <span className="mt-3 block">
         {baseline
-          ? <RangeBar value={value} low={baseline.low} high={high!} color={MOODS[key]} label={usual} />
+          ? <RangeBar value={value} low={baseline.low} high={high!} color={HALO_MOODS[key]} label={usual} />
           : <span className="block h-3 rounded-full bg-line/50" />}
       </span>
       <span className="mt-2.5 block text-xs text-muted">{status}</span>
@@ -163,11 +163,11 @@ function arcBand(from: number, to: number) {
   return `M${a}A${to} ${to} 0 1 1 ${b}L${c}A${from} ${from} 0 1 0 ${d}Z`;
 }
 
-function Halo({ view, readiness, part, history }: { view: View; readiness: Readiness; part: ReadinessPart | null; history: HistoryDay[] }) {
+export function Halo({ view, readiness, part, history }: { view: HaloView; readiness: Readiness; part: ReadinessPart | null; history: HistoryDay[] }) {
   const last = history.length - 1;
   const [active, setActive] = useState<number | null>(null);
   const svg = useRef<SVGSVGElement>(null);
-  const color = MOODS[view];
+  const color = HALO_MOODS[view];
   const band = useMemo((): [number, number] | null => {
     if (view === "score") return USUAL_SCORES;
     return part?.baseline ? [part.baseline.low, Math.min(part.baseline.high, SIGNALS[view].plausible[1])] : null;
@@ -241,7 +241,7 @@ function Halo({ view, readiness, part, history }: { view: View; readiness: Readi
             </g>
           );
         })}
-        <g className="fill-muted" fontSize="14" textAnchor="middle">
+        <g className="fill-muted text-[14px] max-sm:text-[19px]" textAnchor="middle">
           <text x={polar(START, OUTER)[0]} y={SIZE - 10}>{formatDateKey(history[0].date)}</text>
           <text x={polar(START + SWEEP, OUTER)[0]} y={SIZE - 10}>Today</text>
         </g>

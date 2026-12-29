@@ -20,8 +20,8 @@ const describe = ({ days, activities }: ExpiredData) =>
 
 export function DataControls({ retentionDays, signUpsOpen }: { retentionDays: RetentionDays; signUpsOpen: boolean }) {
   return (
-    <section className="mt-5 panel p-5 sm:p-6">
-      <h2 className="text-base font-semibold">Your data</h2>
+    <section className="mt-5 panel p-5 sm:p-8">
+      <h2 className="text-xl font-semibold tracking-tight">Your data</h2>
       <Retention saved={retentionDays} />
       <div className="mt-6 border-t border-line pt-5">
         <h3 className="text-sm font-semibold">Download your data</h3>

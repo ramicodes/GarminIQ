@@ -55,7 +55,7 @@ export function OwnerBootstrapForm() {
   }
 
   return (
-    <form className="mt-7 space-y-4" onSubmit={submit}>
+    <form method="post" className="mt-7 space-y-4" onSubmit={submit}>
       <label className="block text-sm font-medium">
         One-time setup token
         <input
@@ -65,7 +65,7 @@ export function OwnerBootstrapForm() {
           autoComplete="off"
           name="bootstrapToken"
           type="password"
-          className="mt-1.5 h-10 w-full rounded-control border border-line px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+          className="mt-1.5 h-12 w-full rounded-control border border-line bg-canvas/50 px-4 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
         />
       </label>
       <label className="block text-sm font-medium">
@@ -74,7 +74,7 @@ export function OwnerBootstrapForm() {
           autoComplete="name"
           maxLength={80}
           name="name"
-          className="mt-1.5 h-10 w-full rounded-control border border-line px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+          className="mt-1.5 h-12 w-full rounded-control border border-line bg-canvas/50 px-4 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
         />
       </label>
       <label className="block text-sm font-medium">
@@ -85,7 +85,7 @@ export function OwnerBootstrapForm() {
           maxLength={254}
           name="email"
           type="email"
-          className="mt-1.5 h-10 w-full rounded-control border border-line px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+          className="mt-1.5 h-12 w-full rounded-control border border-line bg-canvas/50 px-4 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
         />
       </label>
       <label className="block text-sm font-medium">
@@ -97,7 +97,7 @@ export function OwnerBootstrapForm() {
           maxLength={128}
           name="password"
           type="password"
-          className="mt-1.5 h-10 w-full rounded-control border border-line px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+          className="mt-1.5 h-12 w-full rounded-control border border-line bg-canvas/50 px-4 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
         />
         <span className="mt-1 block text-xs text-muted">At least 12 characters.</span>
       </label>

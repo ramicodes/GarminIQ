@@ -80,8 +80,8 @@ export function GarminSyncStatus({
   }
 
   return (
-    <section className="mt-5 panel p-5 sm:p-6">
-      <h2 className="text-base font-semibold">Sync status</h2>
+    <section className="mt-5 panel p-5 sm:p-8">
+      <h2 className="text-xl font-semibold tracking-tight">Sync status</h2>
       <dl className="mt-4 grid gap-3 sm:grid-cols-2">
         <Item label="Last successful sync" value={lastSync ?? "Not synced yet"} />
         <Item label="API key expires" value={keyExpiry ?? "Unknown"} />

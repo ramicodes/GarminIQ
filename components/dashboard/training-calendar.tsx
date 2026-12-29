@@ -1,144 +1,228 @@
 "use client";
 
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { DayReadings, TREND_MOODS } from "@/components/dashboard/day-readings";
+import { SportIcon } from "@/components/dashboard/training/sport";
+import { useMood, type Mood } from "@/components/visual/backdrop";
+import { SIGNAL_TEXT } from "@/components/visual/range-bar";
+import { monthCells, shadeFor, shiftMonth, type CalendarMeasure } from "@/lib/calendar";
+import { addDays, dateFromKey, formatDateKey } from "@/lib/dates";
+import { formatGuideValue, GUIDE_SIGNALS } from "@/lib/guide";
+import type { Session } from "@/lib/training";
+import { TREND_KEYS, type TrendData } from "@/lib/trends";
+import { hours } from "@/lib/weekly-text";
 
-export interface CalendarEntry {
-  date: string;
-  steps: number | null;
-  sleepScore: number | null;
-  activities: Array<{ id: string; activityType: string; durationSeconds: number }>;
-}
+export type CalendarSession = Pick<Session, "id" | "day" | "time" | "type" | "sport" | "minutes" | "km">;
 
-function dateKey(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
+const MEASURES: CalendarMeasure[] = ["training", ...TREND_KEYS];
+const measureLabel = (measure: CalendarMeasure) => (measure === "training" ? "Training" : GUIDE_SIGNALS[measure].label);
+const moodOf = (measure: CalendarMeasure): Mood => (measure === "training" ? "move" : TREND_MOODS[measure]);
+/** These add up through the day, so today is not finished. */
+const UNFINISHED: ReadonlySet<CalendarMeasure> = new Set(["training", "steps", "stressAvg"]);
+const DAY_MS = 86_400_000;
+/** Alert checks look back over the past year only. */
+const ALERT_DAYS = 365;
 
-function monthOf(key: string) {
-  const [year, month] = key.split("-").map(Number);
-  return new Date(year, month - 1, 1);
-}
+export function TrainingCalendar({ data, sessions, alerts, alertsCheckedThrough, today, firstDay, initialDay }: {
+  data: TrendData;
+  sessions: CalendarSession[];
+  alerts: Array<{ id: string; date: string; title: string }>;
+  alertsCheckedThrough: string | null;
+  today: string;
+  firstDay: string;
+  initialDay: string;
+}) {
+  const [measure, setMeasure] = useState<CalendarMeasure>("training");
+  const [view, setView] = useState<"month" | "year">("month");
+  const [selected, setSelected] = useState(initialDay);
+  const [month, setMonth] = useState(initialDay.slice(0, 7));
+  useMood(moodOf(measure));
+  const byDay = useMemo(() => {
+    const map = new Map<string, CalendarSession[]>();
+    for (const session of sessions) map.set(session.day, [session, ...(map.get(session.day) ?? [])]);
+    return map;
+  }, [sessions]);
+  const indexOf = (day: string) => Math.round((dateFromKey(day).getTime() - dateFromKey(data.start).getTime()) / DAY_MS);
+  const year = month.slice(0, 4);
+  const step = view === "month" ? 1 : 12;
+  const [oldest, newest] = [firstDay.slice(0, 7), today.slice(0, 7)];
+  const canGo = (by: number) => (view === "month" ? shiftMonth(month, by) >= oldest && shiftMonth(month, by) <= newest : by < 0 ? year > oldest.slice(0, 4) : year < newest.slice(0, 4));
+  const move = (by: number) => setMonth((current) => [oldest, shiftMonth(current, by * step), newest].sort()[1]);
+  const years = Array.from({ length: Number(today.slice(0, 4)) - Number(firstDay.slice(0, 4)) + 1 }, (_, index) => String(Number(today.slice(0, 4)) - index));
 
-export function TrainingCalendar({ entries, today }: { entries: CalendarEntry[]; today: string }) {
-  const [month, setMonth] = useState(() => monthOf(today));
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const byDate = useMemo(() => new Map(entries.map((entry) => [entry.date, entry])), [entries]);
-  const years = useMemo(() => {
-    const listed = [month.getFullYear(), Number(today.slice(0, 4)), ...entries.map((entry) => Number(entry.date.slice(0, 4)))];
-    const first = Math.min(...listed);
-    return Array.from({ length: Math.max(...listed) - first + 1 }, (_, index) => first + index).reverse();
-  }, [entries, month, today]);
-  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const leadingDays = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
-  const monthPrefix = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}-`;
-  const trainingDays = entries.filter((entry) => entry.date.startsWith(monthPrefix) && entry.activities.length > 0).length;
-  const cells = [...Array(leadingDays).fill(null), ...Array.from({ length: daysInMonth }, (_, index) => index + 1)];
-  while (cells.length % 7) cells.push(null);
-  const selected = selectedDate ? byDate.get(selectedDate) : null;
-
-  function moveMonth(amount: number) {
-    setMonth((current) => new Date(current.getFullYear(), current.getMonth() + amount, 1));
-    setSelectedDate(null);
+  function select(day: string) {
+    if (day < firstDay || day > today) return;
+    setSelected(day);
+    setMonth(day.slice(0, 7));
+    window.history.replaceState(null, "", `?d=${day}`);
   }
 
+  const describe = (day: string) => {
+    const index = indexOf(day);
+    const count = byDay.get(day)?.length ?? 0;
+    const workouts = count ? `, ${count} ${count === 1 ? "session" : "sessions"}` : "";
+    const value = measure === "training" ? null : data.series[measure].values[index] ?? null;
+    const words = { above: "above your usual", within: "within your usual", below: "below your usual" };
+    const shade = shadeFor(data, index, measure);
+    const reading = measure === "training" ? (data.trainingMinutes[index] ? `, ${hours(data.trainingMinutes[index]!)}` : ", no workout")
+      : value === null ? ", no reading" : `, ${formatGuideValue(value, measure)}${shade ? `, ${words[shade.standing]}` : ""}`;
+    return `${formatDateKey(day, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}${reading}${workouts}`;
+  };
+
   return (
-    <section className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(250px,0.7fr)]">
-      <div className="panel p-4 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold">{month.toLocaleDateString("en", { month: "long", year: "numeric" })}</h2>
-            <p className="mt-1 text-xs text-muted">{trainingDays} training days recorded</p>
-          </div>
-          <div className="flex gap-1">
-            <select
-              aria-label="Year"
-              value={month.getFullYear()}
-              onChange={(event) => { setMonth(new Date(Number(event.target.value), month.getMonth(), 1)); setSelectedDate(null); }}
-              className="h-9 rounded-control border border-line bg-surface px-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-            >
-              {years.map((year) => <option key={year} value={year}>{year}</option>)}
-            </select>
-            <Button variant="outline" size="icon" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={16} /></Button>
-            <Button variant="outline" size="sm" onClick={() => { setMonth(monthOf(today)); setSelectedDate(today); }}>Today</Button>
-            <Button variant="outline" size="icon" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={16} /></Button>
+    <div className="space-y-5 sm:space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-5">
+        <h1 className="text-[clamp(2.25rem,5vw,4rem)] font-semibold leading-[1.02] tracking-[-0.04em]" aria-live="polite">
+          {view === "month" ? formatDateKey(`${month}-01`, { month: "long", year: "numeric" }) : year}
+        </h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <select aria-label="Year" value={year} onChange={(event) => setMonth([oldest, `${event.target.value}-${month.slice(5)}`, newest].sort()[1])} className="h-11 rounded-full border border-line bg-surface px-4 text-sm font-medium">
+            {years.map((item) => <option key={item}>{item}</option>)}
+          </select>
+          <button type="button" aria-label={`Previous ${view}`} disabled={!canGo(-1)} onClick={() => move(-1)} className={arrow}><ChevronLeft size={18} /></button>
+          <button type="button" onClick={() => select(today)} className="h-11 rounded-full border border-line bg-surface px-5 text-sm font-medium hover:border-ink">Today</button>
+          <button type="button" aria-label={`Next ${view}`} disabled={!canGo(1)} onClick={() => move(1)} className={arrow}><ChevronRight size={18} /></button>
+          <div role="group" aria-label="View" className="flex rounded-full border border-line bg-surface p-1">
+            {(["month", "year"] as const).map((item) => (
+              <button key={item} type="button" aria-pressed={view === item} onClick={() => setView(item)} className={`rounded-full px-4 py-2 text-sm font-medium capitalize ${view === item ? "bg-ink text-canvas" : "text-muted hover:text-ink"}`}>{item}</button>
+            ))}
           </div>
         </div>
-        <div className="mt-5 grid grid-cols-7 border-b border-line pb-2 text-center text-[11px] font-semibold text-muted">
-          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <span key={day}>{day}</span>)}
-        </div>
-        <div className="grid grid-cols-7">
-          {cells.map((day, index) => {
-            if (day == null) return <div key={`empty-${index}`} className="min-h-[65px] border-b border-r border-line bg-canvas/50 sm:min-h-[90px]" />;
-            const date = new Date(month.getFullYear(), month.getMonth(), day);
-            const key = dateKey(date);
-            const entry = byDate.get(key);
-            const isSelected = selectedDate === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setSelectedDate(key)}
-                aria-pressed={isSelected}
-                aria-label={`${date.toLocaleDateString("en", { month: "long", day: "numeric" })}, ${entry?.activities.length ?? 0} activities`}
-                className={`min-h-[65px] border-b border-r border-line p-1.5 text-left transition-colors hover:bg-primary-soft/60 sm:min-h-[90px] sm:p-2 ${
-                  isSelected ? "bg-primary-soft ring-2 ring-inset ring-primary" : "bg-surface"
-                }`}
-              >
-                <span className={`grid size-6 place-items-center rounded-md text-xs ${isSelected ? "bg-primary text-on-primary" : "text-ink"}`}>{day}</span>
-                {entry?.activities.length ? (
-                  <span className="mt-1 block truncate rounded bg-primary-soft px-1 py-0.5 text-center text-[10px] font-semibold text-primary sm:text-left">
-                    {entry.activities.length}
-                    <span className="hidden sm:inline"> {entry.activities.length === 1 ? "workout" : "workouts"}</span>
-                  </span>
-                ) : entry && (
-                  <span className="mt-1 hidden text-[10px] text-muted sm:block">{entry.steps?.toLocaleString() ?? "—"} steps</span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-        <p className="mt-3 flex items-center gap-2 text-xs text-muted">
-          <span className="size-2 rounded-sm bg-primary" /> <span className="sm:hidden">Number of workouts</span><span className="hidden sm:inline">Activity recorded</span>
-        </p>
+      </header>
+
+      <div role="group" aria-label="Colour days by" className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0">
+        {MEASURES.map((item) => (
+          <button key={item} type="button" aria-pressed={measure === item} onClick={() => setMeasure(item)} className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-medium transition-colors ${measure === item ? "border-ink bg-ink text-canvas" : "border-line bg-surface/85 text-muted hover:text-ink"}`}>
+            <span className={`size-2.5 rounded-full bg-current ${SIGNAL_TEXT[moodOf(item)]}`} /> {measureLabel(item)}
+          </button>
+        ))}
       </div>
-      <aside className="panel p-5">
-        <div className="flex items-center gap-2 text-primary"><CalendarDays size={17} /><h2 className="text-sm font-semibold text-ink">Day details</h2></div>
-        {selectedDate ? (
-          <>
-            <p className="mt-4 text-sm font-semibold">
-              {new Date(`${selectedDate}T12:00:00`).toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" })}
-            </p>
-            {selected ? (
-              <>
-                <dl className="mt-4 grid grid-cols-2 gap-3">
-                  <Detail label="Steps" value={selected.steps?.toLocaleString() ?? "—"} />
-                  <Detail label="Sleep score" value={selected.sleepScore == null ? "—" : String(selected.sleepScore)} />
-                </dl>
-                <div className="mt-5 border-t border-line pt-4">
-                  <h3 className="text-xs font-semibold text-muted">ACTIVITIES</h3>
-                  {selected.activities.length ? (
-                    <ul className="mt-2 space-y-2">
-                      {selected.activities.map((activity) => (
-                        <li key={activity.id} className="flex justify-between gap-3 text-sm">
-                          <span className="truncate">{activity.activityType}</span>
-                          <span className="shrink-0 text-muted">{Math.round(activity.durationSeconds / 60)} min</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : <p className="mt-2 text-xs text-muted">No activities recorded.</p>}
-                </div>
-              </>
-            ) : <p className="mt-2 text-xs text-muted">No health or activity data for this day.</p>}
-          </>
-        ) : (
-          <p className="mt-3 text-xs leading-5 text-muted">Select a day to see its recorded steps, sleep score, and activities.</p>
-        )}
-      </aside>
-    </section>
+
+      <div className="grid items-start gap-5 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <section className="panel p-3 sm:p-6" aria-label="Calendar">
+          {view === "month" ? (
+            <>
+              <div className="grid grid-cols-7 gap-1.5 pb-2 text-center text-xs font-medium text-muted sm:gap-2" aria-hidden="true">
+                {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => <span key={day}>{day}</span>)}
+              </div>
+              <div key={month} className="rise grid grid-cols-7 gap-1.5 sm:gap-2">
+                {monthCells(month).map((day, position) => day === null || day > today || day < firstDay
+                  ? <span key={day ?? `pad-${position}`} className="aspect-square rounded-xl p-1.5 text-xs text-muted sm:aspect-[1/0.92] sm:rounded-2xl sm:p-3 sm:text-sm">{day && Number(day.slice(8))}</span>
+                  : <MonthDay key={day} day={day} data={data} index={indexOf(day)} measure={measure} sessions={byDay.get(day) ?? []} label={describe(day)} selected={selected === day} partial={day === today && UNFINISHED.has(measure)} onSelect={() => select(day)} />)}
+              </div>
+            </>
+          ) : (
+            <div key={year} className="rise grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 lg:grid-cols-4">
+              {Array.from({ length: 12 }, (_, index) => `${year}-${String(index + 1).padStart(2, "0")}`).map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  disabled={item < oldest || item > newest}
+                  onClick={() => { setMonth(item); setView("month"); }}
+                  aria-label={`Open ${formatDateKey(`${item}-01`, { month: "long", year: "numeric" })}`}
+                  className="group flex flex-col justify-start rounded-2xl text-left disabled:opacity-35"
+                >
+                  <span className="block text-sm font-semibold group-enabled:group-hover:text-primary">{formatDateKey(`${item}-01`, { month: "long" })}</span>
+                  <span className={`mt-2 grid w-full grid-cols-7 gap-[3px] ${SIGNAL_TEXT[moodOf(measure)]}`}>
+                    {monthCells(item).map((day, position) => {
+                      const shade = day && day >= firstDay && day <= today ? shadeFor(data, indexOf(day), measure) : null;
+                      return <span key={day ?? position} className={`aspect-square rounded-[4px] ${!day ? "" : shade ? "bg-current" : "bg-line/60"}`} style={shade ? { opacity: 0.14 + shade.level * 0.86 } : undefined} />;
+                    })}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          <Legend measure={measure} view={view} />
+        </section>
+
+        <aside className="panel p-5 sm:p-7 xl:sticky xl:top-24" aria-label="Selected day">
+          <div className="flex items-start justify-between gap-3">
+            <div aria-live="polite">
+              <h2 className="text-2xl font-semibold leading-tight tracking-tight">{formatDateKey(selected, { weekday: "long" })}</h2>
+              <p className="text-sm text-muted">{formatDateKey(selected, { month: "long", day: "numeric", year: "numeric" })}{selected === today && ", so far"}</p>
+            </div>
+            <div className="flex">
+              <button type="button" aria-label="Previous day" disabled={selected <= firstDay} onClick={() => select(addDays(selected, -1))} className={arrow}><ChevronLeft size={18} /></button>
+              <button type="button" aria-label="Next day" disabled={selected >= today} onClick={() => select(addDays(selected, 1))} className={`${arrow} ml-1`}><ChevronRight size={18} /></button>
+            </div>
+          </div>
+          {byDay.get(selected)?.length ? (
+            <ul className="mt-5 space-y-3">
+              {byDay.get(selected)!.map((session) => (
+                <li key={session.id} className="flex items-center gap-3">
+                  <SportIcon sport={session.sport} />
+                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{session.type}</span><span className="block text-xs text-muted">{session.time}</span></span>
+                  <span className="text-right text-sm font-semibold tabular-nums">{session.km ? `${session.km.toFixed(1)} km` : ""}<span className={`block ${session.km ? "text-xs font-normal text-muted" : ""}`}>{hours(session.minutes)}</span></span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mt-5 text-sm text-muted">{selected === today ? "No session yet." : "No session."}</p>}
+          <Alerts day={selected} alerts={alerts} checkedThrough={alertsCheckedThrough} />
+          <div className="mt-6 border-t border-line pt-6"><DayReadings data={data} index={indexOf(selected)} /></div>
+        </aside>
+      </div>
+    </div>
   );
 }
 
-function Detail({ label, value }: { label: string; value: string }) {
-  return <div className="rounded-control border border-line bg-canvas p-3"><dt className="text-[11px] text-muted">{label}</dt><dd className="mt-1 text-sm font-semibold">{value}</dd></div>;
+const arrow = "grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink transition-colors hover:border-ink disabled:opacity-35 disabled:hover:border-line";
+
+/** Fits a phone's day square: 1:08 for hours and minutes, 9.8k for steps. */
+function shortValue(value: number, measure: CalendarMeasure) {
+  if (measure === "training" || measure === "sleepDurationMin") return `${Math.floor(Math.round(value) / 60)}:${String(Math.round(value) % 60).padStart(2, "0")}`;
+  if (measure === "steps" && value >= 1000) return `${(value / 1000).toFixed(value < 9950 ? 1 : 0)}k`;
+  return String(Math.round(value));
+}
+
+function MonthDay({ day, data, index, measure, sessions, label, selected, partial, onSelect }: {
+  day: string; data: TrendData; index: number; measure: CalendarMeasure; sessions: CalendarSession[]; label: string; selected: boolean; partial: boolean; onSelect: () => void;
+}) {
+  const shade = shadeFor(data, index, measure);
+  const minutes = data.trainingMinutes[index];
+  const reading = measure === "training" ? minutes || null : data.series[measure].values[index] ?? null;
+  const value = reading === null ? "" : measure === "training" ? hours(reading) : formatGuideValue(reading, measure).replace(/ (ms|bpm)$/, "");
+  const short = reading === null ? "" : shortValue(reading, measure);
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      aria-label={`${label}${partial ? ", so far" : ""}`}
+      onClick={onSelect}
+      className={`lift relative aspect-square min-w-0 overflow-hidden rounded-xl bg-canvas/50 text-left sm:aspect-[1/0.92] sm:rounded-2xl ${selected ? "ring-2 ring-ink" : ""} ${SIGNAL_TEXT[moodOf(measure)]}`}
+    >
+      {/* Never stronger than 60%, so the ink on top stays readable in both themes. */}
+      {shade && <span className="absolute inset-0 bg-current" style={{ opacity: (0.06 + shade.level * 0.5) * (partial ? 0.5 : 1) }} />}
+      <span className="absolute left-1.5 top-1 text-xs font-medium text-ink sm:left-3 sm:top-2.5 sm:text-sm">{Number(day.slice(8))}</span>
+      {shade && shade.standing !== "within" && <span className="absolute right-1.5 top-1 text-[10px] text-ink sm:right-3 sm:top-3 sm:text-xs" aria-hidden="true">{shade.standing === "above" ? "▲" : "▼"}</span>}
+      <span className="absolute inset-x-1.5 bottom-1 truncate text-[11px] font-semibold tabular-nums text-ink sm:inset-x-3 sm:bottom-2.5 sm:text-base"><span className="sm:hidden">{short}</span><span className="hidden sm:inline">{value}</span></span>
+      {measure !== "training" && sessions.length > 0 && <span className="absolute left-1.5 top-[42%] size-1.5 rounded-full bg-ink sm:left-3 sm:size-2" />}
+    </button>
+  );
+}
+
+function Legend({ measure, view }: { measure: CalendarMeasure; view: "month" | "year" }) {
+  const training = measure === "training";
+  return (
+    <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 px-1 text-xs text-muted">
+      <span className={`flex items-center gap-1.5 ${SIGNAL_TEXT[moodOf(measure)]}`}>
+        <span className="mr-1 text-muted">{training ? "Shorter" : "Below your usual"}</span>
+        {[0, 0.25, 0.5, 0.75, 1].map((level) => <span key={level} className="size-3.5 rounded bg-current" style={{ opacity: view === "year" ? 0.14 + level * 0.86 : 0.06 + level * 0.5 }} />)}
+        <span className="ml-1 text-muted">{training ? "Longer" : "Above your usual"}</span>
+      </span>
+      {view === "month" && !training && <span>▲▼ outside your usual range</span>}
+      {view === "month" && !training && <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-ink" /> trained</span>}
+      <span>Stronger colour means more, not better.</span>
+    </div>
+  );
+}
+
+function Alerts({ day, alerts, checkedThrough }: { day: string; alerts: Array<{ id: string; date: string; title: string }>; checkedThrough: string | null }) {
+  const found = alerts.filter(({ date }) => date === day);
+  const checked = checkedThrough !== null && day <= checkedThrough && day > addDays(checkedThrough, -ALERT_DAYS);
+  if (found.length) {
+    return <ul className="mt-5 space-y-2">{found.map(({ id, title }) => <li key={id} className="rounded-2xl bg-warning-soft px-4 py-3 text-sm font-medium text-warning">{title}</li>)}</ul>;
+  }
+  return <p className="mt-3 text-xs text-muted">{checked ? "No alert began on this day." : "Alerts have not been checked for this day."}</p>;
 }

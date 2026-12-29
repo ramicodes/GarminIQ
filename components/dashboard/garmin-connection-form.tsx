@@ -72,11 +72,11 @@ export function GarminConnectionForm({
   }
 
   return (
-    <section className="panel p-5 sm:p-6">
+    <section className="panel p-5 sm:p-8">
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-control bg-primary-soft text-primary"><Watch size={19} /></span>
         <div>
-          <h2 className="text-base font-semibold">Garmin Personal API</h2>
+          <h2 className="text-xl font-semibold tracking-tight">Garmin Personal API</h2>
           <p className="mt-1 text-sm leading-5 text-muted">
             Connect a Garmin-issued Personal API key to this {APP_NAME} account.
           </p>

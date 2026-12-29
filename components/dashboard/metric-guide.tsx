@@ -6,10 +6,11 @@ import {
   HeartPulse,
   Moon,
   Scale,
-  Sparkles,
   Waves,
 } from "lucide-react";
-import { ProfileEditor } from "@/components/dashboard/profile-editor";
+import { SetMood, type Mood } from "@/components/visual/backdrop";
+import { SIGNAL_TEXT } from "@/components/visual/range-bar";
+import Link from "next/link";
 import { SignalPanel } from "@/components/dashboard/signal-panel";
 import { type GuideKey, type SignalContext } from "@/lib/guide";
 import {
@@ -36,6 +37,7 @@ function SourceLink({ href, children }: { href: string; children: React.ReactNod
 function MetricRow({
   id,
   icon,
+  color,
   title,
   what,
   evidence,
@@ -45,6 +47,8 @@ function MetricRow({
 }: {
   id: string;
   icon: React.ReactNode;
+  /** The colour this signal has on every page. */
+  color?: Mood;
   title: string;
   what: React.ReactNode;
   evidence: React.ReactNode;
@@ -54,32 +58,33 @@ function MetricRow({
   children: React.ReactNode;
 }) {
   return (
-    <article id={id} className="grid scroll-mt-20 gap-4 py-6 target:bg-primary-soft/40 lg:grid-cols-[minmax(0,1.5fr)_minmax(250px,1fr)] lg:gap-8">
+    <article id={id} className="panel grid scroll-mt-32 gap-6 p-5 target:!border-ink sm:p-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)] lg:gap-12">
       <div className="max-w-prose text-sm leading-6 text-muted">
-        <h3 className="flex items-start gap-2 text-sm font-semibold text-ink">
-          <span className="mt-0.5 shrink-0 text-primary" aria-hidden="true">{icon}</span>
+        <h3 className="flex items-center gap-3 text-2xl font-semibold tracking-tight text-ink">
+          <span className={`relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-2xl ${color ? SIGNAL_TEXT[color] : "text-primary"}`} aria-hidden="true"><span className="absolute inset-0 bg-current opacity-15" />{icon}</span>
           {title}
         </h3>
-        <p className="mt-2">{what}</p>
-        <p className="mt-2"><span className="font-medium text-ink">What the evidence supports: </span>{evidence}</p>
-        {forYou && <p className="mt-2 border-l-2 border-primary-border pl-3 text-ink">{forYou}</p>}
-        <div className="mt-2 text-xs leading-5">{source}</div>
+        <p className="mt-4 text-[17px] leading-7 text-ink">{what}</p>
+        <p className="mt-3"><span className="font-medium text-ink">What the evidence supports: </span>{evidence}</p>
+        {forYou && <p className="mt-4 rounded-2xl bg-primary-soft px-4 py-3 text-ink">{forYou}</p>}
+        <div className="mt-4 text-xs leading-6">{source}</div>
       </div>
       <div className="space-y-2">{children}</div>
     </article>
   );
 }
 
+const SECTIONS = [
+  ["reading-together", "Reading them together"], ["hrv", "HRV"], ["resting-heart-rate", "Resting heart rate"], ["sleep", "Sleep"], ["activity", "Steps"],
+  ["stress", "Stress"], ["body-battery", "Body Battery"], ["blood-oxygen", "Blood oxygen"], ["bmi", "BMI"],
+] as const;
+
 export function MetricGuide({
   profile,
-  timeZone,
-  timeZones,
   today,
   signals,
 }: {
   profile: UserProfileInput & GuidanceProfile;
-  timeZone: string;
-  timeZones: string[];
   today: string;
   signals: Record<GuideKey, SignalContext>;
 }) {
@@ -98,21 +103,24 @@ export function MetricGuide({
 
   return (
     <div className="space-y-6">
+      <SetMood mood="heart" />
       <header className="max-w-3xl">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Metric guide</h1>
-        <p className="mt-2 text-sm leading-6 text-muted">
-          What each reading is, how yours compares with your own usual, and what the evidence supports.
+        <h1 className="text-[clamp(2.25rem,5vw,4rem)] font-semibold leading-[1.02] tracking-[-0.04em]">What your numbers mean.</h1>
+        <p className="mt-4 text-[17px] leading-7 text-muted">
+          What each reading is, how yours compares with your own usual, and what the evidence supports. The notes adapt to <Link href="/dashboard/settings#profile" className="font-medium text-primary underline underline-offset-2">your profile in Settings</Link>.
         </p>
       </header>
 
-      <ProfileEditor profile={profile} timeZone={timeZone} timeZones={timeZones} />
+      <nav aria-label="Guide sections" className="sticky top-[72px] z-20 -mx-4 flex gap-2 overflow-x-auto px-4 py-3 sm:mx-0 sm:px-0">
+        {SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`} className="shrink-0 rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium text-muted transition-colors hover:border-ink hover:text-ink">{label}</a>)}
+      </nav>
 
-      <section id="reading-together" className="scroll-mt-20 rounded-card border border-primary-border bg-primary-soft px-4 py-4 sm:px-5">
+      <section id="reading-together" className="panel scroll-mt-32 p-5 target:!border-ink sm:p-8">
         <div className="flex items-start gap-3">
-          <Sparkles className="mt-0.5 shrink-0 text-primary" size={18} aria-hidden="true" />
+          
           <div className="max-w-3xl">
-            <h2 className="text-sm font-semibold">How to read these signals together</h2>
-            <p className="mt-1 text-sm leading-6 text-ink">
+            <h2 className="text-2xl font-semibold tracking-tight">How to read these signals together</h2>
+            <p className="mt-3 text-[17px] leading-7 text-ink">
               One reading on its own says little. A change means more when it lasts about a week, or when HRV, resting heart rate and sleep all move in the unfavourable direction together. Common causes include hard training, short sleep, alcohol, stress, travel and illness, and a loose watch can look the same. None of these readings can diagnose anything, establish biological age or predict lifespan.
             </p>
             {!hasReadings && (
@@ -124,16 +132,17 @@ export function MetricGuide({
         </div>
       </section>
 
-      <section className="rounded-card border border-line bg-surface px-4 shadow-card sm:px-6">
-        <div className="border-b border-line py-5">
-          <h2 className="text-lg font-semibold">Your signals, in context</h2>
+      <section>
+        <div className="max-w-3xl pb-5 pt-4">
+          <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Your signals, in context</h2>
           <p className="mt-1 text-sm leading-6 text-muted">
             Your usual range covers most of the 60 days before the past week. A week counts as higher or lower only when its average is further from the middle than ordinary variation explains. Missing days are never treated as zero.
           </p>
         </div>
-        <div className="divide-y divide-line">
+        <div className="space-y-4 sm:space-y-5">
           <MetricRow
             id="hrv"
+            color="heart"
             icon={<Waves size={16} />}
             title="Heart-rate variability"
             what="HRV is the variation in time between heartbeats, measured while you sleep. More variation usually goes with being rested."
@@ -150,6 +159,7 @@ export function MetricGuide({
           </MetricRow>
           <MetricRow
             id="resting-heart-rate"
+            color="heart"
             icon={<HeartPulse size={16} />}
             title="Resting heart rate"
             what="How often your heart beats per minute at rest. A rise above your usual that lasts several days can follow hard training, poor sleep, alcohol or illness."
@@ -173,13 +183,14 @@ export function MetricGuide({
           </MetricRow>
           <MetricRow
             id="sleep"
+            color="sleep"
             icon={<Moon size={16} />}
             title="Sleep duration and score"
             what="Time asleep is estimated from movement and heart rate. The sleep score is Garmin’s own summary of duration, stages and stress, not a clinical test."
             evidence={sleepGuidance
               ? `For your age, CDC guidance is ${sleepGuidance}. Quality, timing, regularity and how you feel in the day matter too. No score marks the line between good and bad sleep.`
               : "CDC recommendations vary by age, and most adults need 7 hours or more. Quality, timing, regularity and how you feel in the day matter too. No score marks the line between good and bad sleep."}
-            forYou={!sleepGuidance && "Add your age above to see the recommendation for your age group."}
+            forYou={!sleepGuidance && <>Add your age in <Link href="/dashboard/settings#profile" className="font-medium underline underline-offset-2">Settings</Link> to see the recommendation for your age group.</>}
             source={
               <>
                 <SourceLink href="https://www.cdc.gov/sleep/about/">CDC age-based sleep recommendations</SourceLink>
@@ -193,6 +204,7 @@ export function MetricGuide({
           </MetricRow>
           <MetricRow
             id="activity"
+            color="move"
             icon={<Footprints size={16} />}
             title="Steps and activity"
             what="Steps count walking and running. They miss cycling, swimming and strength work, and say nothing about effort."
@@ -216,6 +228,7 @@ export function MetricGuide({
           </MetricRow>
           <MetricRow
             id="stress"
+            color="ready"
             icon={<Activity size={16} />}
             title="Stress"
             what="Garmin estimates stress from heart-rate variation through the day, on a scale of 0 to 100."
@@ -226,6 +239,7 @@ export function MetricGuide({
           </MetricRow>
           <MetricRow
             id="body-battery"
+            color="ready"
             icon={<BatteryCharging size={16} />}
             title="Body Battery"
             what="Garmin’s own 0 to 100 estimate of your energy, built from HRV, stress, sleep and activity."
@@ -236,6 +250,7 @@ export function MetricGuide({
           </MetricRow>
           <MetricRow
             id="blood-oxygen"
+            color="heart"
             icon={<HeartPulse size={16} />}
             title="Pulse oximetry"
             what="An estimate from the wrist of how much oxygen your blood carries."
@@ -263,11 +278,11 @@ export function MetricGuide({
               </>
             }
           >
-            <div className="rounded-control bg-canvas px-3 py-3 text-ink">
-              <div className="text-lg font-semibold tabular-nums">{bmi === null ? "Not calculated" : bmi.toFixed(1)}</div>
+            <div className="rounded-2xl bg-canvas/60 px-5 py-4 text-ink">
+              <div className="text-3xl font-semibold tabular-nums tracking-tight">{bmi === null ? "Not calculated" : bmi.toFixed(1)}</div>
               <p className="mt-1 text-xs leading-5 text-muted">
                 {bmi === null
-                  ? "Add your height and weight above."
+                  ? "Add your height and weight in Settings."
                   : bmiCategory ?? (profile.ageYears === null ? "Add your age to see the adult range." : "Adult ranges do not apply.")}
               </p>
             </div>
@@ -276,11 +291,11 @@ export function MetricGuide({
       </section>
 
       <section className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(260px,0.8fr)]">
-        <div className="panel p-5 sm:p-6">
+        <div className="panel p-5 sm:p-8">
           <div className="flex items-start gap-3">
-            <Sparkles className="mt-0.5 shrink-0 text-primary" size={18} aria-hidden="true" />
+            
             <div className="max-w-prose">
-              <h2 className="text-base font-semibold">A longevity-clinician perspective</h2>
+              <h2 className="text-xl font-semibold tracking-tight">A longevity-clinician perspective</h2>
               <p className="mt-2 text-sm leading-6 text-muted">
                 In <em>Outlive</em>, physician Peter Attia presents exercise as a major lever in a proactive, individualized approach to healthspan, alongside other dimensions of health. That is a clinical framework—not a public-health cutoff, proof that a particular wearable score extends life, or a personalized exercise prescription. The guideline above is the consensus reference; this perspective helps explain why sustained activity and physical capacity matter over time.
               </p>
@@ -290,8 +305,8 @@ export function MetricGuide({
             </div>
           </div>
         </div>
-        <aside className="rounded-card border border-line bg-canvas p-5 sm:p-6">
-          <h2 className="text-base font-semibold">A note on targets</h2>
+        <aside className="panel p-5 sm:p-8">
+          <h2 className="text-xl font-semibold tracking-tight">A note on targets</h2>
           <p className="mt-2 text-sm leading-6 text-muted">
             A precise healthy range depends on clinical history, medications, symptoms, measurement method, and more than the profile details entered here. Discuss persistent concerns or major changes with a qualified clinician.
           </p>

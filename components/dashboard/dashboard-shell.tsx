@@ -97,7 +97,7 @@ export function DashboardShell({
       )}
       <main id="content" className="mx-auto max-w-[1320px] px-4 pb-32 pt-8 sm:px-6 lg:pb-16">{children}</main>
 
-      <nav aria-label="Main navigation" className="fixed inset-x-3 bottom-3 z-30 mx-auto grid max-w-md grid-cols-5 rounded-full border border-line/70 bg-surface/95 p-1.5 shadow-card lg:hidden">
+      <nav aria-label="Main navigation" className="fixed inset-x-3 bottom-3 z-30 mx-auto grid max-w-md grid-cols-5 rounded-full border border-line/70 bg-surface p-1.5 shadow-card lg:hidden">
         {pages.slice(0, PHONE_PAGES).map(({ label, href, icon: Icon }) => (
           <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined} className={phoneItem(isActive(href))}>
             <Icon size={19} aria-hidden="true" /> {label}

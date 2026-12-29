@@ -19,6 +19,7 @@
   --sleep: 167 139 250;
   --heart: 251 113 133;
   --move: 251 191 36;
+  --walk: 56 189 248;
   --info: 147 197 253;
   --info-soft: 24 45 77;
   --warning: 252 211 120;
@@ -44,6 +45,7 @@
   --sleep: 124 58 237;
   --heart: 219 39 119;
   --move: 199 119 0;
+  --walk: 2 132 199;
   --info: 40 95 134;
   --info-soft: 234 242 248;
   --warning: 118 80 15;
@@ -88,15 +90,39 @@ a {
 @keyframes rise {
   from { opacity: 0; transform: translateY(18px); }
 }
-@keyframes grow {
+@keyframes bar-in {
   from { transform: scaleY(0); }
 }
 @keyframes pop {
   from { opacity: 0; transform: scale(0.4); }
 }
 .rise { animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.grow { animation: grow 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-box: fill-box; transform-origin: bottom; }
+.bar-in { animation: bar-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-box: fill-box; transform-origin: bottom; }
 .pop { animation: pop 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-box: fill-box; transform-origin: center; }
+
+/* The detail sheet: from the right on a computer, from the bottom on a phone. */
+dialog.sheet {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(480px, 100vw);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  overflow-y: auto;
+  background: rgb(var(--surface));
+  color: rgb(var(--ink));
+}
+dialog.sheet[open] { animation: slide 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+dialog.sheet::backdrop { background: rgb(4 5 14 / 0.6); }
+@keyframes slide {
+  from { opacity: 0; transform: translateX(60px); }
+}
+@media (max-width: 640px) {
+  dialog.sheet { inset: auto 0 0 0; width: 100vw; height: auto; max-height: 88dvh; border-radius: 28px 28px 0 0; }
+  @keyframes slide { from { opacity: 0; transform: translateY(80px); } }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
