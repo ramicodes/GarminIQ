@@ -116,7 +116,7 @@ async function main() {
 
 main()
   .catch((error: unknown) => {
-    console.error("Failed to seed Metron demo data:", error);
+    console.error("Failed to seed Vireo demo data:", error);
     process.exitCode = 1;
   })
   .finally(async () => {

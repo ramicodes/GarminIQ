@@ -80,6 +80,7 @@ export default async function HomePage() {
           <h2 id="data" className="text-xl font-semibold tracking-tight">Your data stays yours</h2>
           <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-6 text-muted">
             <li>You choose whether to connect Garmin, and you can disconnect at any time.</li>
+            <li>You can download your data, choose how long it is kept, or delete it whenever you like.</li>
             <li>Your readings are used only to run your own dashboard. They are never sold or used for advertising.</li>
             <li>No health data is sent to AI services.</li>
           </ul>
