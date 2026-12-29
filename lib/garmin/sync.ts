@@ -25,6 +25,8 @@ export class GarminSyncError extends Error {
   constructor(
     message: string,
     readonly status = 502,
+    /** Garmin refused the request itself, as it may for dates it does not serve. */
+    readonly refused = false,
   ) {
     super(message);
     this.name = "GarminSyncError";
@@ -239,7 +241,7 @@ async function getGarminJson(
     if (response.status === 429) {
       throw new GarminSyncError("Garmin rate-limited the sync. Wait before trying again.", 429);
     }
-    throw new GarminSyncError(`Garmin could not return recent data (HTTP ${response.status}).`);
+    throw new GarminSyncError(`Garmin could not return recent data (HTTP ${response.status}).`, 502, [400, 404, 422].includes(response.status));
   }
 
   try {
@@ -291,8 +293,9 @@ export async function fetchGarminSyncResponses(
   );
   const warnings = responses.filter((response) => "error" in response).map((response) => response.name);
   if (warnings.length === requests.length) {
-    const failure = responses[0];
-    throw "error" in failure ? failure.error : new GarminSyncError("Garmin sync failed.");
+    const errors = responses.flatMap((response) => ("error" in response && response.error ? [response.error] : []));
+    // A refusal only counts as one when every source agrees; otherwise report the real failure.
+    throw errors.find((error) => !error.refused) ?? errors[0];
   }
 
   const payload = (name: GarminSyncEndpoint, fallback: unknown) => {
@@ -305,6 +308,7 @@ export async function fetchGarminSyncResponses(
     hrvSummaries: payload("HRV", { hrvSummaries: [] }),
     activities: payload("activities", []),
     warnings,
+    refused: responses.filter((response) => "error" in response && response.error?.refused).map((response) => response.name),
     rateLimited: responses.some((response) => "error" in response && response.error?.status === 429),
   };
 }

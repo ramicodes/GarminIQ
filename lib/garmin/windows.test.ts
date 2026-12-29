@@ -18,5 +18,5 @@ test("re-reads recent days and reaches back after an absence", () => {
   assert.equal(recentRangeStart("2026-12-25", null), "2026-12-19");
   assert.equal(recentRangeStart("2026-12-25", "2026-12-24"), "2026-12-19");
   assert.equal(recentRangeStart("2026-12-25", "2026-10-01"), "2026-10-01");
-  assert.equal(recentRangeStart("2026-12-25", "2020-01-01"), "2025-12-26");
+  assert.equal(recentRangeStart("2026-12-25", "2020-01-01"), "2020-01-01");
 });

@@ -4,6 +4,8 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
+const MAX_RATE_LIMIT_WAITS = 3;
+
 interface HistoryResponse {
   complete?: boolean;
   error?: string;
@@ -12,39 +14,58 @@ interface HistoryResponse {
 export function GarminSyncStatus({
   lastSync,
   keyExpiry,
+  stored,
   history,
   gaps,
 }: {
   lastSync: string | null;
   keyExpiry: string | null;
-  history: { importedDays: number; totalDays: number };
+  stored: { since: string | null; days: number; activities: number; records: number };
+  /** `reached` is the oldest day an unfinished import has covered, or null when none is pending. */
+  history: { full: boolean; reached: string | null };
   gaps: Array<{ source: string; days: number }>;
 }) {
   const router = useRouter();
   const stopRequested = useRef(false);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
-  const complete = history.importedDays >= history.totalDays;
+  const [waiting, setWaiting] = useState(false);
+  const pending = history.reached !== null;
 
-  async function importHistory() {
+  async function importHistory(startOver: boolean) {
     stopRequested.current = false;
     setRunning(true);
     setError("");
     try {
       let done = false;
+      let full = startOver;
+      let limited = 0;
       while (!done && !stopRequested.current) {
-        const response = await fetch("/api/garmin/history", { method: "POST" });
+        const response = await fetch(`/api/garmin/history${full ? "?full=1" : ""}`, { method: "POST" });
         const result = await response.json() as HistoryResponse;
+        if (response.status === 429 && limited < MAX_RATE_LIMIT_WAITS) {
+          limited += 1;
+          full = false; // Progress is saved, so continue rather than start over.
+          setWaiting(true);
+          for (let second = 0; second < 60 && !stopRequested.current; second += 1) {
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+          }
+          setWaiting(false);
+          continue;
+        }
         if (!response.ok) {
           setError(result.error ?? "Garmin history could not be imported.");
           return;
         }
+        full = false;
+        limited = 0;
         done = result.complete === true;
         router.refresh();
       }
     } catch {
       setError("Could not reach GarminIQ. Progress so far is saved.");
     } finally {
+      setWaiting(false);
       setRunning(false);
       router.refresh();
     }
@@ -56,7 +77,6 @@ export function GarminSyncStatus({
       <dl className="mt-4 grid gap-3 sm:grid-cols-2">
         <Item label="Last successful sync" value={lastSync ?? "Not synced yet"} />
         <Item label="API key expires" value={keyExpiry ?? "Unknown"} />
-        <Item label="Past year imported" value={`${history.importedDays} of ${history.totalDays} days`} />
         <Item
           label="Failed Garmin requests"
           value={gaps.length ? gaps.map((gap) => `${gap.source}: ${gap.days} days`).join(", ") : "None recorded"}
@@ -70,15 +90,37 @@ export function GarminSyncStatus({
       <p className="mt-3 text-xs leading-5 text-muted">
         Nights without sleep or HRV readings, such as when the watch was not worn, are not counted as failures.
       </p>
-      {!complete && (
+      <div className="mt-5 border-t border-line pt-5">
+        <h3 className="text-sm font-semibold">Your stored history</h3>
+        <p className="mt-1 text-sm leading-6 text-muted">
+          Everything imported stays in GarminIQ&apos;s own database, even if Garmin later removes it. Nothing here expires.
+        </p>
+        <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Item label="Oldest data" value={stored.since ?? "Nothing stored yet"} />
+          <Item label="Days with health data" value={stored.days.toLocaleString("en")} />
+          <Item label="Activities" value={stored.activities.toLocaleString("en")} />
+          <Item label="Original Garmin records kept" value={stored.records.toLocaleString("en")} />
+        </dl>
+        {pending && (
+          <p className="mt-3 text-xs leading-5 text-muted" aria-live="polite">
+            {waiting
+              ? "Garmin asked for a pause. The import continues in about a minute."
+              : `Import in progress, checked back to ${history.reached}.`}
+          </p>
+        )}
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Button onClick={importHistory} disabled={running} aria-busy={running}>
-            {running ? "Importing…" : "Import past year"}
+          <Button onClick={() => importHistory(!history.full)} disabled={running || (history.full && !pending)} aria-busy={running}>
+            {running ? "Importing…" : history.full ? (pending ? "Continue full history" : "Full history imported") : "Import full history"}
           </Button>
+          {history.full && !pending && !running && (
+            <Button variant="outline" onClick={() => importHistory(true)}>Check again</Button>
+          )}
           {running && <Button variant="outline" onClick={() => { stopRequested.current = true; }}>Pause</Button>}
-          <span className="text-xs text-muted">Daily sync also continues this. Progress is saved as it goes.</span>
         </div>
-      )}
+        <p className="mt-3 text-xs leading-5 text-muted">
+          Works back to the oldest data Garmin still has, which can take several minutes. Progress is saved, and daily sync continues it if you leave.
+        </p>
+      </div>
       {error && <p role="alert" className="mt-4 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
     </section>
   );

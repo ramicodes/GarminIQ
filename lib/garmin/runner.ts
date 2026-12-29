@@ -9,12 +9,19 @@ import {
   SYNC_ENDPOINTS,
   type GarminSyncEndpoint,
 } from "@/lib/garmin/sync";
+import { collectGarminRecords, recordWrites } from "@/lib/garmin/records";
 import { decryptGarminToken, encryptGarminToken } from "@/lib/garmin/token-crypto";
 
 /** Garmin's shortest documented range limit among these endpoints is 28 days. */
 export const WINDOW_DAYS = 28;
 export const HISTORY_DAYS = 365;
+/** A full import works back towards this day and normally stops well before it. */
+export const FULL_HISTORY_FLOOR = "2005-01-01";
+/** A full import ends after this long without readings, so a long break does not end it early. */
+const EMPTY_DAYS_BEFORE_STOP = 730;
 const RECENT_DAYS = 7;
+/** Community clients report 100 requests a minute; each range needs at least four. */
+const HISTORY_PAUSE_MS = 3_000;
 const TOKEN_MARGIN_MS = 5 * 60_000;
 /** Longer than the longest function run, so a crashed run cannot block syncing for long. */
 const LOCK_MS = 6 * 60_000;
@@ -56,8 +63,7 @@ export function splitWindows(start: string, end: string) {
 export function recentRangeStart(today: string, syncedThrough: string | null) {
   const recent = addDays(today, 1 - RECENT_DAYS);
   if (!syncedThrough || syncedThrough >= recent) return recent;
-  const oldest = addDays(today, 1 - HISTORY_DAYS);
-  return syncedThrough > oldest ? syncedThrough : oldest;
+  return syncedThrough;
 }
 
 /** Initial progress for a new connection: the first sync and the history import meet without a gap. */
@@ -150,8 +156,20 @@ class Session {
   }
 }
 
-/** Imports one range. Failed sources are recorded as gaps; successful ones clear theirs. */
-async function importWindow(database: PrismaClient, session: Session, start: string, end: string): Promise<GarminSyncResult> {
+const hasReading = (values: object) => Object.values(values).some((value) => value > 0);
+
+/**
+ * Imports one range. Failed sources are recorded as gaps; successful ones clear theirs.
+ * `past` ranges ignore days on which Garmin reports only zeros: they hold no readings and must not replace stored ones.
+ * `mayBeRefused` ranges may predate what Garmin serves, so a refused source is not a gap to retry.
+ */
+async function importWindow(
+  database: PrismaClient,
+  session: Session,
+  start: string,
+  end: string,
+  { past = false, mayBeRefused = false } = {},
+): Promise<GarminSyncResult> {
   const { userId, timeZone } = session;
   const fetched = await session.fetchWindow(start, end);
   const mapped = mapGarminSyncResponses(
@@ -164,7 +182,13 @@ async function importWindow(database: PrismaClient, session: Session, start: str
     timeZone,
   );
 
-  const writes: Prisma.PrismaPromise<unknown>[] = mapped.metrics.map(({ date, values }) => {
+  const metrics = past ? mapped.metrics.filter(({ values }) => hasReading(values)) : mapped.metrics;
+  const daysKept = new Set(metrics.map(({ date }) => date));
+  const records = collectGarminRecords(fetched, start, end)
+    .filter((record) => !past || record.source === "activities" || daysKept.has(record.recordKey));
+  const warnings = mayBeRefused ? fetched.warnings.filter((source) => !fetched.refused.includes(source)) : fetched.warnings;
+
+  const writes: Prisma.PrismaPromise<unknown>[] = metrics.map(({ date, values }) => {
     const metricDate = dateFromKey(date);
     return database.dailyMetric.upsert({
       where: { userId_date: { userId, date: metricDate } },
@@ -184,19 +208,21 @@ async function importWindow(database: PrismaClient, session: Session, start: str
     }));
   }
 
+  writes.push(...await recordWrites(database, userId, records));
+
   const range = { gte: dateFromKey(start), lte: dateFromKey(end) };
   const succeeded = SYNC_ENDPOINTS.filter((source) => !fetched.warnings.includes(source));
   writes.push(database.garminSyncGap.deleteMany({ where: { userId, date: range, source: { in: succeeded } } }));
-  if (fetched.warnings.length && !fetched.rateLimited) {
+  if (warnings.length && !fetched.rateLimited) {
     const dates: string[] = [];
     for (let date = start; date <= end; date = addDays(date, 1)) dates.push(date);
     writes.push(
       database.garminSyncGap.createMany({
-        data: fetched.warnings.flatMap((source) => dates.map((date) => ({ userId, date: dateFromKey(date), source }))),
+        data: warnings.flatMap((source) => dates.map((date) => ({ userId, date: dateFromKey(date), source }))),
         skipDuplicates: true,
       }),
       database.garminSyncGap.updateMany({
-        where: { userId, date: range, source: { in: fetched.warnings } },
+        where: { userId, date: range, source: { in: warnings } },
         data: { attempts: { increment: 1 } },
       }),
     );
@@ -208,9 +234,9 @@ async function importWindow(database: PrismaClient, session: Session, start: str
     throw new GarminSyncError("Garmin rate-limited the sync. Wait before trying again.", 429);
   }
   return {
-    metricsProcessed: mapped.metrics.length,
+    metricsProcessed: metrics.length,
     activitiesProcessed: mapped.activities.length,
-    warnings: fetched.warnings,
+    warnings,
   };
 }
 
@@ -235,6 +261,7 @@ async function withSyncLock<T>(
   userId: string,
   options: SyncOptions,
   run: (session: Session, connection: Connection) => Promise<T>,
+  pastOnly = false,
 ): Promise<T> {
   if (!process.env.GARMIN_TOKEN_ENCRYPTION_KEY) {
     throw new GarminSyncError("Garmin token encryption is not configured on this server.", 503);
@@ -260,7 +287,9 @@ async function withSyncLock<T>(
     await database.garminConnection.updateMany({ where: held, data: { lastSyncError: null } });
     return result;
   } catch (error) {
-    await database.garminConnection.updateMany({
+    // An old range that keeps failing is retried, but only a lost connection should raise the dashboard notice.
+    const quiet = pastOnly && error instanceof GarminSyncError && error.status !== 409;
+    if (!quiet) await database.garminConnection.updateMany({
       where: held,
       data: { lastSyncError: error instanceof GarminSyncError ? error.message : "The last sync failed unexpectedly." },
     });
@@ -298,7 +327,7 @@ export function syncRecentGarminData(database: PrismaClient, userId: string, opt
       const to = [addDays(from, WINDOW_DAYS - 1), addDays(start, -1)].sort()[0];
       await pause(session.options.pauseMs);
       try {
-        addResult(total, await importWindow(database, session, from, to));
+        addResult(total, await importWindow(database, session, from, to, { past: true }));
       } catch (error) {
         // Today's data is already in; a failed retry must not turn this into a failed sync.
         if (!(error instanceof GarminSyncError)) throw error;
@@ -311,29 +340,68 @@ export function syncRecentGarminData(database: PrismaClient, userId: string, opt
   });
 }
 
+/** Oldest stored day that holds a reading or an activity. */
+export async function oldestStoredDay(database: PrismaClient, userId: string, timeZone: string): Promise<string | null> {
+  const [metric, activity] = await Promise.all([
+    database.dailyMetric.findFirst({ where: { userId }, orderBy: { date: "asc" }, select: { date: true } }),
+    database.activity.findFirst({ where: { userId }, orderBy: { startedAt: "asc" }, select: { startedAt: true } }),
+  ]);
+  const days = [
+    ...(metric ? [dateToKey(metric.date)] : []),
+    ...(activity ? [localDateKey(activity.startedAt, timeZone)] : []),
+  ].sort();
+  return days[0] ?? null;
+}
+
+export interface HistoryOptions extends SyncOptions {
+  /** Start over from the newest day and continue back to the oldest data Garmin has. */
+  full?: boolean;
+}
+
 /** Imports older data newest first, saving progress after each range so it can resume. */
-export function importGarminHistory(database: PrismaClient, userId: string, options: SyncOptions = {}) {
+export function importGarminHistory(database: PrismaClient, userId: string, options: HistoryOptions = {}) {
   return withSyncLock(database, userId, options, async (session, connection): Promise<HistoryResult> => {
     const startedAt = Date.now();
     const total: GarminSyncResult = { metricsProcessed: 0, activitiesProcessed: 0, warnings: [] };
-    const historyStart = connection.historyStart ? dateToKey(connection.historyStart) : null;
+    const today = localDateKey(options.now ?? new Date(), session.timeZone);
+    const yearAgo = addDays(today, -HISTORY_DAYS);
+    let historyStart = connection.historyStart ? dateToKey(connection.historyStart) : null;
     let nextEnd = connection.historyNextEnd ? dateToKey(connection.historyNextEnd) : null;
+    if (options.full) {
+      historyStart = FULL_HISTORY_FLOOR;
+      nextEnd = dateToKey(initialSyncState(today).historyNextEnd);
+      await database.garminConnection.updateMany({
+        where: { userId },
+        data: { historyStart: dateFromKey(historyStart), historyNextEnd: dateFromKey(nextEnd) },
+      });
+    }
 
     while (historyStart && nextEnd) {
       const earliest: string = addDays(nextEnd, 1 - WINDOW_DAYS);
       const from: string = earliest > historyStart ? earliest : historyStart;
-      addResult(total, await importWindow(database, session, from, nextEnd));
-      nextEnd = from > historyStart ? addDays(from, -1) : null;
+      const mayBeRefused = nextEnd < yearAgo;
+      let ended = from <= historyStart;
+      try {
+        addResult(total, await importWindow(database, session, from, nextEnd, { past: true, mayBeRefused }));
+      } catch (error) {
+        if (!mayBeRefused || !(error instanceof GarminSyncError) || !error.refused) throw error;
+        ended = true; // Garmin serves nothing this old.
+      }
+      if (!ended && historyStart === FULL_HISTORY_FLOOR) {
+        const oldest: string = await oldestStoredDay(database, userId, session.timeZone) ?? today;
+        ended = from < addDays(oldest, -EMPTY_DAYS_BEFORE_STOP);
+      }
+      nextEnd = ended ? null : addDays(from, -1);
       await database.garminConnection.updateMany({
         where: { userId },
         data: { historyNextEnd: nextEnd ? dateFromKey(nextEnd) : null },
       });
+      if (nextEnd) await pause(options.pauseMs ?? HISTORY_PAUSE_MS);
       if (nextEnd && Date.now() - startedAt >= (options.budgetMs ?? 20_000)) break;
-      if (nextEnd) await pause(session.options.pauseMs);
     }
     if (connection.historyNextEnd && !nextEnd) await checkAlerts(database, userId, options.now);
     return { ...total, complete: nextEnd === null, nextEnd };
-  });
+  }, true);
 }
 
 /** Daily run: every connected account gets recent data first, then history while time remains. */
