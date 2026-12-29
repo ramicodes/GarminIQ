@@ -47,7 +47,7 @@ To check the requests against your own account without a database, run `GARMIN_A
 
 ## Dashboard views
 
-- **Overview:** readiness heuristic, recent-week summaries, recovery trends, recent sessions, and anomaly alerts. Readiness appears only when the day has both a sleep score and HRV. Synced readings are not checked for anomalies yet.
+- **Overview:** readiness, recent-week summaries, tested patterns, recent sessions, and alerts. See [How insights are calculated](#how-insights-are-calculated).
 - **Activities:** searchable and type-filtered personal activity list.
 - **Health trends:** select HRV, sleep score, resting heart rate, steps, or body battery and a 7, 30 or 90-day, one-year or full range.
 - **Metric guide:** view public-health ranges, Garmin score limitations, separate longevity-clinician perspective, and recent readings in profile context. Update optional age, height (cm), weight (kg), and time zone (Asia/Dubai by default), which decides the day that workouts and readings belong to; BMI is derived and is not stored.
@@ -56,6 +56,17 @@ To check the requests against your own account without a database, run `GARMIN_A
 Each view is scoped to the signed-in GarminIQ user. Seed rows are available for the optional `demo@garminiq.local` sample account.
 
 The Metric guide links current CDC sleep/activity/BMI guidance, MedlinePlus resting-heart-rate reference information, Garmin's Body Battery description, an AASM/Sleep Research Society adult sleep consensus statement, the FDA's pulse-oximeter limitations, and Peter Attia's *Outlive* page as a clearly separated clinician's longevity perspective. It does not infer a universal HRV target or turn Garmin scores into diagnoses or lifespan predictions.
+
+## How insights are calculated
+
+Everything is compared with the person's own history. Nothing here is a clinical threshold.
+
+- **Baseline** (`lib/baseline.ts`): the mean and spread of the 60 days before the day being judged, for HRV (on a log scale), resting heart rate, sleep score and time asleep. It needs 21 readings. Impossible readings are ignored and outliers more than 3.5 robust spreads from the median are left out. The usual range is 1.5 spreads either side.
+- **Readiness** (`lib/readiness.ts`): starts at 70, a typical day, and adds or subtracts points for each signal's distance from its baseline: 7 points per spread for HRV, 5 each for sleep score and resting heart rate, and 3 for time asleep. One signal counts for at most 3 spreads below or 1.5 above usual. Body Battery is not used because Garmin sends its latest value, which depends on the time of the sync.
+- **Alerts** (`lib/alerts.ts`): checked after each sync and after a history import. One type covers a 7-day median outside the usual range on the unfavourable side; the other a night when at least two of HRV, resting heart rate and sleep are 2.5 spreads off. Alerts can be acknowledged and are resolved when the change passes.
+- **Tested patterns** (`lib/relationships.ts`): four fixed questions over up to a year, using Spearman correlation on each day's difference from the surrounding month. Intervals allow for neighbouring days resembling each other and for testing four questions. A link is reported only when the interval excludes zero, and it does not show cause.
+
+The weights and limits are design choices tested on simulated data, not validated medical measures.
 
 ## Production deployment (Vercel + managed PostgreSQL)
 
@@ -74,7 +85,7 @@ Required production variables: `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`
 
 Apply the additive auth-security migration before deploying code that uses it. Its PostgreSQL counter uses `INSERT ... ON CONFLICT DO UPDATE`; PostgreSQL documents this as an atomic insert-or-update outcome under concurrency ([PostgreSQL](https://www.postgresql.org/docs/16/sql-insert.html)). Vercel's request-header documentation confirms that it overwrites `X-Forwarded-For` to prevent client IP spoofing ([Vercel](https://vercel.com/docs/headers/request-headers)); Node runtime and framework selection are pinned in the project configuration ([Vercel runtime versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions), [vercel.json](https://vercel.com/docs/project-configuration/vercel-json)).
 
-Readiness and anomaly summaries are informational, illustrative signals—not medical advice. The included readiness calculation is a simple transparent heuristic, not a clinically validated measure.
+Readiness and anomaly summaries are informational, illustrative signals—not medical advice. The included readiness calculation is a transparent comparison with personal history, not a clinically validated measure.
 
 ## Useful commands
 

@@ -1,6 +1,8 @@
-import { AlertCircle, CircleDashed } from "lucide-react";
+import { AlertCircle, CircleCheck, CircleDashed } from "lucide-react";
 import type { AnomalySeverity } from "@prisma/client";
+import { AcknowledgeAlertButton } from "@/components/dashboard/acknowledge-alert-button";
 import { Badge } from "@/components/ui/badge";
+import { formatDateKey } from "@/lib/dates";
 
 export interface AnomalyItem {
   id: string;
@@ -18,7 +20,8 @@ const severityStyles: Record<AnomalySeverity, string> = {
 
 const VISIBLE_ALERTS = 3;
 
-export function AnomalyAlerts({ alerts }: { alerts: AnomalyItem[] }) {
+export function AnomalyAlerts({ alerts, checkedThrough }: { alerts: AnomalyItem[]; checkedThrough: string | null }) {
+  const StatusIcon = checkedThrough ? CircleCheck : CircleDashed;
   return (
     <section id="anomaly-alerts" className="rounded-xl border border-line bg-white p-5 shadow-card sm:p-6">
       <div className="flex items-center justify-between">
@@ -36,9 +39,13 @@ export function AnomalyAlerts({ alerts }: { alerts: AnomalyItem[] }) {
         )) : (
           <div className="grid min-h-44 place-items-center rounded-lg bg-canvas px-5 text-center">
             <div>
-              <CircleDashed size={22} className="mx-auto text-muted" />
-              <p className="mt-3 text-sm font-medium">Not evaluated yet</p>
-              <p className="mt-1 text-xs text-muted">GarminIQ does not check synced readings for unusual changes yet.</p>
+              <StatusIcon size={22} className="mx-auto text-muted" />
+              <p className="mt-3 text-sm font-medium">{checkedThrough ? "No open alerts" : "Not evaluated yet"}</p>
+              <p className="mt-1 text-xs leading-5 text-muted">
+                {checkedThrough
+                  ? `Last checked for ${formatDateKey(checkedThrough)}. Only readings Garmin sent can be checked, and each needs at least 21 earlier ones to compare with.`
+                  : "Your readings are checked after the next Garmin sync."}
+              </p>
             </div>
           </div>
         )}
@@ -72,9 +79,12 @@ function AlertItem({ alert }: { alert: AnomalyItem }) {
             </Badge>
           </div>
           <p className="mt-1.5 text-[11px] leading-5 text-muted">{alert.detail}</p>
-          <time className="mt-2 block text-[10px] text-muted">
-            {alert.date.toLocaleDateString("en", { month: "short", day: "numeric", timeZone: "UTC" })}
-          </time>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <time className="text-[11px] text-muted">
+              {alert.date.toLocaleDateString("en", { month: "short", day: "numeric", timeZone: "UTC" })}
+            </time>
+            <div className="text-right"><AcknowledgeAlertButton id={alert.id} title={alert.title} /></div>
+          </div>
         </div>
       </div>
     </article>

@@ -23,6 +23,7 @@ class FakeGarmin {
   validToken = "";
   keyRejected = false;
   fail: (source: string, start: string) => number | null = () => null;
+  hrv: (date: string) => number = () => 55;
   /** Days before this have no data; Garmin reports them with zero steps. */
   since = "0000-01-01";
   steps = 5000;
@@ -52,7 +53,7 @@ class FakeGarmin {
       return Response.json({ data: days.map((calendarDate) => ({ calendarDate, movement: { steps: { value: calendarDate < this.since ? 0 : this.steps } }, floors: 7 })) });
     }
     if (source === "sleep") return Response.json(days.filter((day) => day >= this.since).map((calendarDate) => ({ calendarDate, sleepTimeSeconds: 25_200 })));
-    if (source === "HRV") return Response.json({ hrvSummaries: days.filter((day) => day >= this.since).map((calendarDate) => ({ calendarDate, lastNightAvg: 55 })) });
+    if (source === "HRV") return Response.json({ hrvSummaries: days.filter((day) => day >= this.since).map((calendarDate) => ({ calendarDate, lastNightAvg: this.hrv(calendarDate) })) });
     if (end < this.since) return Response.json([]);
     return Response.json([{
       activityId: Number(end.replaceAll("-", "")),
@@ -207,6 +208,20 @@ test("refuses overlapping runs and recovers from an abandoned lock", async () =>
   assert.equal(garmin.requests, 0);
   await database.garminConnection.update({ where: { userId }, data: { syncLockedUntil: new Date(Date.now() - 1000) } });
   await syncRecentGarminData(database, userId, options(garmin));
+});
+
+test("each sync checks the new readings for alerts", async () => {
+  const garmin = new FakeGarmin();
+  await connect(garmin);
+  await importGarminHistory(database, userId, options(garmin));
+  const checked = async () => (await database.user.findUniqueOrThrow({ where: { id: userId } })).alertsCheckedThrough;
+  assert.equal(dateToKey((await checked())!), today, "a finished import is checked");
+  assert.equal(await database.anomalyAlert.count({ where: { userId } }), 0);
+
+  garmin.hrv = (date) => (date > addDays(today, -7) ? 40 : 55);
+  await syncRecentGarminData(database, userId, options(garmin));
+  const [alert] = await database.anomalyAlert.findMany({ where: { userId } });
+  assert.equal(alert?.type, "SUSTAINED_LOW_HRV");
 });
 
 test("a full import reaches the oldest data, stops after two empty years and keeps Garmin's rows", async () => {

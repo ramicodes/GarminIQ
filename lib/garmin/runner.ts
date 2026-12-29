@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { refreshAlerts } from "@/lib/alert-store";
 import { addDays, dateFromKey, dateToKey, localDateKey } from "@/lib/dates";
 import { exchangeGarminPersonalApiKey, GarminPersonalApiError } from "@/lib/garmin/personal-api";
 import {
@@ -245,6 +246,15 @@ function addResult(total: GarminSyncResult, part: GarminSyncResult) {
   total.warnings = [...new Set([...total.warnings, ...part.warnings])];
 }
 
+/** The readings are already saved, so a failed check is logged rather than failing the sync. */
+async function checkAlerts(database: PrismaClient, userId: string, now?: Date) {
+  try {
+    await refreshAlerts(database, userId, now);
+  } catch (error) {
+    console.error("Alert check failed.", error instanceof Error ? error.name : "UnknownError");
+  }
+}
+
 /** Allows one run per account at a time and records its outcome. */
 async function withSyncLock<T>(
   database: PrismaClient,
@@ -325,6 +335,7 @@ export function syncRecentGarminData(database: PrismaClient, userId: string, opt
       }
       after = dateFromKey(to);
     }
+    await checkAlerts(database, userId, options.now);
     return total;
   });
 }
@@ -388,6 +399,7 @@ export function importGarminHistory(database: PrismaClient, userId: string, opti
       if (nextEnd) await pause(options.pauseMs ?? HISTORY_PAUSE_MS);
       if (nextEnd && Date.now() - startedAt >= (options.budgetMs ?? 20_000)) break;
     }
+    if (connection.historyNextEnd && !nextEnd) await checkAlerts(database, userId, options.now);
     return { ...total, complete: nextEnd === null, nextEnd };
   }, true);
 }
