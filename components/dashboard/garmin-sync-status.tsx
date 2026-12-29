@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { APP_NAME } from "@/lib/site";
 
 const MAX_RATE_LIMIT_WAITS = 3;
 
@@ -70,7 +71,7 @@ export function GarminSyncStatus({
         router.refresh();
       }
     } catch {
-      setError("Could not reach GarminIQ. Progress so far is saved.");
+      setError(`Could not reach ${APP_NAME}. Progress so far is saved.`);
     } finally {
       setWaiting(false);
       setRunning(false);
@@ -101,7 +102,7 @@ export function GarminSyncStatus({
         <h3 className="text-sm font-semibold">Your stored history</h3>
         <p className="mt-1 text-sm leading-6 text-muted">
           {retentionDays === null
-            ? "Everything imported stays in this app's own database until you delete it, even if Garmin later removes it."
+            ? `Everything imported stays in ${APP_NAME}'s own database until you delete it, even if Garmin later removes it.`
             : `You chose to keep the ${period}. Older data is deleted once a day; you can change this under Your data.`}
         </p>
         <dl className="mt-4 grid gap-3 sm:grid-cols-2">

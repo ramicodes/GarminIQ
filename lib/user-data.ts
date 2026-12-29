@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import { dateToKey } from "@/lib/dates";
+import { LONG_TRANSACTION } from "@/lib/retention";
 
 const PAGE_SIZE = 500;
 
@@ -75,15 +76,15 @@ export async function exportUserData(database: PrismaClient, userId: string, now
  */
 export async function deleteImportedData(database: PrismaClient, userId: string) {
   const where = { userId };
-  await database.$transaction([
-    database.garminConnection.deleteMany({ where }),
-    database.garminRecord.deleteMany({ where }),
-    database.activity.deleteMany({ where }),
-    database.dailyMetric.deleteMany({ where }),
-    database.anomalyAlert.deleteMany({ where }),
-    database.garminSyncGap.deleteMany({ where }),
-    database.user.update({ where: { id: userId }, data: { alertsCheckedThrough: null }, select: { id: true } }),
-  ]);
+  await database.$transaction(async (transaction) => {
+    await transaction.garminConnection.deleteMany({ where });
+    await transaction.garminRecord.deleteMany({ where });
+    await transaction.activity.deleteMany({ where });
+    await transaction.dailyMetric.deleteMany({ where });
+    await transaction.anomalyAlert.deleteMany({ where });
+    await transaction.garminSyncGap.deleteMany({ where });
+    await transaction.user.update({ where: { id: userId }, data: { alertsCheckedThrough: null }, select: { id: true } });
+  }, LONG_TRANSACTION);
 }
 
 /** Deletes the account; the database removes everything that belongs to it. */

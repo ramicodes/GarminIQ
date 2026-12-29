@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { APP_NAME } from "@/lib/site";
 
 export function AcknowledgeAlertButton({ id, title }: { id: string; title: string }) {
   const router = useRouter();
@@ -20,7 +21,7 @@ export function AcknowledgeAlertButton({ id, title }: { id: string; title: strin
       }
       setError("Could not update this alert. Try again.");
     } catch {
-      setError("Could not reach GarminIQ. Try again.");
+      setError(`Could not reach ${APP_NAME}. Try again.`);
     }
     setPending(false);
   }

@@ -164,6 +164,23 @@ class Session {
 const hasReading = (values: object) => Object.values(values).some((value) => value > 0);
 
 /**
+ * Saves imported data only while the connection it came through exists, so a running import cannot restore data the
+ * user just deleted. Every transaction that stores imported data must go through here.
+ */
+async function saveWhileConnected(database: PrismaClient, session: Session, writes: Prisma.PrismaPromise<unknown>[]) {
+  const where = { id: session.connectionId };
+  try {
+    await database.$transaction([
+      database.garminConnection.update({ where, data: { lastAttemptAt: new Date() }, select: { id: true } }),
+      ...writes,
+    ]);
+  } catch (error) {
+    if (await database.garminConnection.findUnique({ where, select: { id: true } })) throw error;
+    throw new GarminSyncError("Garmin was disconnected during the sync.", 409);
+  }
+}
+
+/**
  * Imports one range. Failed sources are recorded as gaps; successful ones clear theirs.
  * `past` ranges ignore days on which Garmin reports only zeros: they hold no readings and must not replace stored ones.
  * `mayBeRefused` ranges may predate what Garmin serves, so a refused source is not a gap to retry.
@@ -193,18 +210,14 @@ async function importWindow(
     .filter((record) => !past || record.source === "activities" || daysKept.has(record.recordKey));
   const warnings = mayBeRefused ? fetched.warnings.filter((source) => !fetched.refused.includes(source)) : fetched.warnings;
 
-  const writes: Prisma.PrismaPromise<unknown>[] = [
-    // Fails the whole transaction when the connection is gone, so a running import cannot restore data the user just deleted.
-    database.garminConnection.update({ where: { id: session.connectionId }, data: { lastAttemptAt: new Date() }, select: { id: true } }),
-    ...metrics.map(({ date, values }) => {
-      const metricDate = dateFromKey(date);
-      return database.dailyMetric.upsert({
-        where: { userId_date: { userId, date: metricDate } },
-        create: { userId, date: metricDate, ...values },
-        update: values,
-      });
-    }),
-  ];
+  const writes: Prisma.PrismaPromise<unknown>[] = metrics.map(({ date, values }) => {
+    const metricDate = dateFromKey(date);
+    return database.dailyMetric.upsert({
+      where: { userId_date: { userId, date: metricDate } },
+      create: { userId, date: metricDate, ...values },
+      update: values,
+    });
+  });
   for (const activity of mapped.activities) {
     // Values Garmin omits keep what was stored before.
     const update = Object.fromEntries(
@@ -236,12 +249,7 @@ async function importWindow(
       }),
     );
   }
-  try {
-    await database.$transaction(writes);
-  } catch (error) {
-    if (await database.garminConnection.findUnique({ where: { id: session.connectionId }, select: { id: true } })) throw error;
-    throw new GarminSyncError("Garmin was disconnected during the sync.", 409);
-  }
+  await saveWhileConnected(database, session, writes);
 
   if (fetched.rateLimited) {
     // What arrived is saved, but progress is not advanced, so this range is read again.

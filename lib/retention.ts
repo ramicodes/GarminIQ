@@ -62,7 +62,8 @@ async function deleteExpired(transaction: Prisma.TransactionClient, userId: stri
   return { days: days.count, activities: activities.count };
 }
 
-const TRANSACTION = { maxWait: 10_000, timeout: 60_000 };
+/** Prisma cancels a transaction after 5 seconds by default, which deleting years of data could exceed. */
+export const LONG_TRANSACTION = { maxWait: 10_000, timeout: 60_000 };
 
 /** Deletes what the account's own limit no longer covers. Without a limit it does nothing. */
 export async function applyRetention(database: PrismaClient, userId: string, now = new Date()): Promise<ExpiredData> {
@@ -75,7 +76,7 @@ export async function applyRetention(database: PrismaClient, userId: string, now
       SELECT "retentionDays" FROM "users" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
     if (current?.retentionDays !== user.retentionDays) return { days: 0, activities: 0 };
     return deleteExpired(transaction, userId, cutoff, user.timeZone);
-  }, TRANSACTION);
+  }, LONG_TRANSACTION);
 }
 
 async function countExpired(database: Database, userId: string, cutoff: string, timeZone: string): Promise<ExpiredData> {
@@ -121,7 +122,7 @@ export async function changeRetention(
       });
     }
     return deleteExpired(transaction, userId, cutoff, timeZone);
-  }, TRANSACTION);
+  }, LONG_TRANSACTION);
   return { saved: true, deleted };
 }
 

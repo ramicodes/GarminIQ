@@ -6,6 +6,7 @@ import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Activity, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { APP_NAME } from "@/lib/site";
 
 export function AuthForm({
   mode,
@@ -71,7 +72,7 @@ export function AuthForm({
       <section className="w-full max-w-[420px] rounded-xl border border-line bg-white p-7 shadow-card sm:p-9">
         <Link href="/" className="inline-flex items-center gap-2 text-sm font-bold text-ink">
           <span className="grid size-9 place-items-center rounded-lg bg-teal-soft text-teal"><Activity size={19} /></span>
-          GarminIQ
+          {APP_NAME}
         </Link>
         <h1 className="mt-8 text-2xl font-semibold tracking-tight">{isRegister ? "Create your account" : "Welcome back"}</h1>
         <p className="mt-2 text-sm leading-6 text-muted">
@@ -136,13 +137,13 @@ export function AuthForm({
             </>
           ) : registrationEnabled ? (
             <>
-              New to GarminIQ?{" "}
+              New to {APP_NAME}?{" "}
               <a className="font-semibold text-teal hover:underline" href="/register">Create an account</a>
             </>
           ) : null}
         </p>
         <p className="mt-6 border-t border-line pt-4 text-xs leading-5 text-muted">
-          Garmin Connect API credentials are separate from your GarminIQ sign-in.
+          Garmin Connect API credentials are separate from your {APP_NAME} sign-in.
         </p>
       </section>
     </main>

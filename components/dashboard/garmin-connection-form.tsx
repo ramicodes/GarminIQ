@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, Eye, EyeOff, Watch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { KEY_VALIDITY_DAYS } from "@/lib/garmin/status";
+import { APP_NAME } from "@/lib/site";
 
 export function GarminConnectionForm({
   connected,
@@ -77,7 +78,7 @@ export function GarminConnectionForm({
         <div>
           <h2 className="text-base font-semibold">Garmin Personal API</h2>
           <p className="mt-1 text-sm leading-5 text-muted">
-            Connect a Garmin-issued Personal API key to this GarminIQ account.
+            Connect a Garmin-issued Personal API key to this {APP_NAME} account.
           </p>
         </div>
       </div>
@@ -119,7 +120,7 @@ export function GarminConnectionForm({
           </select>
         </label>
         <p className="mt-2 text-xs leading-5 text-muted">
-          GarminIQ stores the key encrypted so it can sync daily, and sends it only to Garmin. Disconnecting deletes it here; you can also revoke it in Garmin Connect at any time.
+          {APP_NAME} stores the key encrypted so it can sync daily, and sends it only to Garmin. Disconnecting deletes it here; you can also revoke it in Garmin Connect at any time.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button type="submit" disabled={pending}>{pending ? "Connecting…" : isConnected ? "Replace API key" : "Connect Garmin"}</Button>

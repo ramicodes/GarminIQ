@@ -13,6 +13,7 @@ import {
 import { signOut } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import { GarminSyncButton } from "@/components/dashboard/garmin-sync-button";
+import { APP_NAME, APP_TAGLINE } from "@/lib/site";
 
 const navigation = [
   { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
@@ -65,8 +66,8 @@ export function DashboardShell({
             <Activity size={21} strokeWidth={2.5} />
           </span>
           <span>
-            <span className="block text-lg font-bold tracking-tight">GarminIQ</span>
-            <span className="block text-[11px] text-muted">PERSONAL HEALTH</span>
+            <span className="block text-lg font-bold tracking-tight">{APP_NAME}</span>
+            <span className="block text-[11px] leading-4 text-muted">{APP_TAGLINE}</span>
           </span>
         </a>
         <div className="mt-12 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
@@ -87,7 +88,7 @@ export function DashboardShell({
             {garminConnected ? "Manage connection" : "Connect Garmin"}
           </a>
           <p className="mt-2 text-[10px] leading-4 text-muted">
-            Garmin connection is separate from GarminIQ sign-in.
+            Garmin connection is separate from {APP_NAME} sign-in.
           </p>
         </div>
         <div className="mt-5 flex items-center justify-between border-t border-line pt-4 text-xs text-muted">

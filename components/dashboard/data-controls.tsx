@@ -107,7 +107,7 @@ function Retention({ saved }: { saved: RetentionDays }) {
       <label className="block text-sm font-semibold">
         How long to keep imported data
         <select
-          className={`${FIELD} mt-2 font-normal sm:max-w-sm`}
+          className={`${FIELD} mt-2 block font-normal sm:max-w-sm`}
           value={choice ?? NO_LIMIT}
           disabled={pending}
           onChange={(event) => choose(event.target.value === NO_LIMIT ? null : Number(event.target.value) as RetentionDays)}
