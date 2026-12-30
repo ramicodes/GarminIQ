@@ -3,17 +3,18 @@
 import { ChevronRight, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { RunProgress } from "@/components/dashboard/training/run-progress";
-import { SessionSheet } from "@/components/dashboard/training/session-sheet";
+import { SessionSheet, type Mornings } from "@/components/dashboard/training/session-sheet";
 import { SPORT_STYLE, SportIcon } from "@/components/dashboard/training/sport";
 import { TrainingBars } from "@/components/dashboard/training/training-bars";
 import { SetMood } from "@/components/visual/backdrop";
 import { formatDateKey } from "@/lib/dates";
-import { lastSevenDays, SHORT_SESSION_MIN, SPORT_LABEL, SPORTS, type Session, type Sport, type TrainingBar } from "@/lib/training";
+import { lastSevenDays, SHORT_SESSION_MIN, SPORT_LABEL, SPORTS, unpackSessions, type PackedSessions, type Session, type Sport, type TrainingBar } from "@/lib/training";
 import { hours, plural } from "@/lib/weekly-text";
 
 const PAGE = 30;
 
-export function TrainingExplorer({ sessions, today, firstDay }: { sessions: Session[]; today: string; firstDay: string }) {
+export function TrainingExplorer({ packed, mornings, today, firstDay }: { packed: PackedSessions; mornings: Mornings; today: string; firstDay: string }) {
+  const sessions = useMemo(() => unpackSessions(packed), [packed]);
   const [sport, setSport] = useState<Sport | null>(null);
   const [period, setPeriod] = useState<TrainingBar | null>(null);
   const [open, setOpen] = useState<Session | null>(null);
@@ -64,7 +65,7 @@ export function TrainingExplorer({ sessions, today, firstDay }: { sessions: Sess
       {(sport === null || sport === "run") && <RunProgress sessions={sessions} today={today} onOpen={setOpen} />}
       <SessionList key={`${sport}${period?.start}`} sessions={listed} period={period} onClear={() => setPeriod(null)} onOpen={setOpen} />
       <p className="text-xs leading-5 text-muted">This describes what you recorded. It can&apos;t show what caused a change, and it is not medical or training advice.</p>
-      {open && <SessionSheet key={open.id} session={open} sessions={sessions} onClose={() => setOpen(null)} />}
+      {open && <SessionSheet key={open.id} session={open} sessions={sessions} mornings={mornings} onClose={() => setOpen(null)} />}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { addDays, dateFromKey } from "@/lib/dates";
-import type { TrendData, TrendKey } from "@/lib/trends";
+import { usualAt, type TrendData, type TrendKey } from "@/lib/trends";
 
 export type CalendarMeasure = TrendKey | "training";
 
@@ -24,8 +24,11 @@ export function shadeFor(data: TrendData, index: number, measure: CalendarMeasur
     const minutes = data.trainingMinutes[index];
     return minutes ? { level: Math.min(1, 0.25 + (minutes / LONG_DAY_MIN) * 0.75), standing: "within" } : null;
   }
-  const { values, low, high } = data.series[measure];
-  return shadeAgainstUsual(values[index] ?? null, low[index] ?? null, high[index] ?? null);
+  const values = data.series[measure];
+  const value = values[index] ?? null;
+  // Without a reading there is nothing to compare, so the range is not worked out.
+  const [low, high] = (value !== null && usualAt(values, measure, index)) || [null, null];
+  return shadeAgainstUsual(value, low, high);
 }
 
 /** Days of a month in weeks from Monday; null pads the first and last week. */

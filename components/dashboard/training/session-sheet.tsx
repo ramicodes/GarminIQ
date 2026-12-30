@@ -7,17 +7,23 @@ import { SportIcon } from "@/components/dashboard/training/sport";
 import type { Mood } from "@/components/visual/backdrop";
 import { RangeBar } from "@/components/visual/range-bar";
 import { formatReading } from "@/lib/baseline";
-import { formatDateKey } from "@/lib/dates";
+import { dateFromKey, formatDateKey } from "@/lib/dates";
 import { standing } from "@/lib/today";
-import { formatPace, middleRange, MIN_SIMILAR, paceOf, similarSessions, type Reading, type Session } from "@/lib/training";
+import { formatPace, middleRange, MIN_SIMILAR, paceOf, similarSessions, type Session } from "@/lib/training";
+import { usualAt, type Readings } from "@/lib/trends";
 import { hours } from "@/lib/weekly-text";
 
-export function SessionSheet({ session, sessions, onClose }: { session: Session; sessions: Session[]; onClose: () => void }) {
+/** Overnight readings, one per day from the start. */
+export interface Mornings { start: string; hrvMs: Readings; restingHeartRateBpm: Readings }
+
+export function SessionSheet({ session, sessions, mornings, onClose }: { session: Session; sessions: Session[]; mornings: Mornings; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
     if (element && !element.open) element.showModal();
   }, []);
+  // Garmin files a night under the day it ends, so the night after a session is the next day.
+  const morning = Math.round((dateFromKey(session.day).getTime() - dateFromKey(mornings.start).getTime()) / 86_400_000) + 1;
   const similar = useMemo(() => similarSessions(session, sessions), [session, sessions]);
   const speed = session.sport === "ride" && session.km ? session.km / (session.minutes / 60) : null;
   const pace = session.sport === "run" || session.sport === "walk" ? paceOf(session) : null;
@@ -76,8 +82,8 @@ export function SessionSheet({ session, sessions, onClose }: { session: Session;
 
         <h3 className="mt-9 text-lg font-semibold tracking-tight">The next morning</h3>
         <div className="mt-4 space-y-5">
-          <Morning label="HRV" reading={session.nextHrv} signal="hrvMs" />
-          <Morning label="Resting heart rate" reading={session.nextRestingHeartRate} signal="restingHeartRateBpm" />
+          <Morning label="HRV" values={mornings.hrvMs} index={morning} signal="hrvMs" />
+          <Morning label="Resting heart rate" values={mornings.restingHeartRateBpm} index={morning} signal="restingHeartRateBpm" />
         </div>
         <p className="mt-5 text-xs leading-5 text-muted">Many things affect the next morning, so this session may not be the reason.</p>
         <Link href={`/dashboard/calendar?d=${session.day}`} className="mt-6 inline-block text-sm font-semibold text-primary hover:underline">See the whole day</Link>
@@ -96,10 +102,12 @@ function Row({ label, value, note, bar }: { label: string; value: string; note: 
   );
 }
 
-function Morning({ label, reading, signal }: { label: string; reading: Reading | null; signal: "hrvMs" | "restingHeartRateBpm" }) {
-  if (!reading) return <Row label={label} value="No reading" note="Garmin sent nothing for that day." />;
-  const { value, low, high } = reading;
-  if (low === null || high === null) return <Row label={label} value={formatReading(value, signal)} note="Too few earlier readings to know your usual." />;
+function Morning({ label, values, index, signal }: { label: string; values: Readings; index: number; signal: "hrvMs" | "restingHeartRateBpm" }) {
+  const value = values[index] ?? null;
+  if (value === null) return <Row label={label} value="No reading" note="Garmin sent nothing for that day." />;
+  const usual = usualAt(values, signal, index);
+  if (!usual) return <Row label={label} value={formatReading(value, signal)} note="Too few earlier readings to know your usual." />;
+  const [low, high] = usual;
   const words = { above: "Above", within: "Within", below: "Below" }[standing(value, low, high)];
   const note = `${words} your usual ${formatReading(low, signal)} to ${formatReading(high, signal)}`;
   return <Row label={label} value={formatReading(value, signal)} note={note} bar={<RangeBar value={value} low={low} high={high} color="heart" label={note} />} />;

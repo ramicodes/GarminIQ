@@ -2,7 +2,7 @@ import type { Mood } from "@/components/visual/backdrop";
 import { RangeBar } from "@/components/visual/range-bar";
 import { formatGuideValue, GUIDE_SIGNALS } from "@/lib/guide";
 import type { GuideKey } from "@/lib/guide";
-import { TREND_KEYS, type TrendData, type TrendKey } from "@/lib/trends";
+import { TREND_KEYS, usualAt, type TrendData, type TrendKey } from "@/lib/trends";
 
 export const TREND_MOODS: Record<TrendKey, Mood> = {
   hrvMs: "heart", restingHeartRateBpm: "heart", sleepDurationMin: "sleep", sleepScore: "sleep", steps: "move", stressAvg: "ready",
@@ -16,8 +16,9 @@ export function DayReadings({ data, index, className = "" }: { data: TrendData; 
   return (
     <ul className={`grid gap-x-10 gap-y-5 ${className}`}>
       {TREND_KEYS.map((key) => {
-        const { values, low, high } = data.series[key];
-        const [value, from, to] = [values[index] ?? null, low[index] ?? null, high[index] ?? null];
+        const values = data.series[key];
+        const value = values[index] ?? null;
+        const [from, to] = usualAt(values, key, index) ?? [null, null];
         const usual = from !== null && to !== null ? `Usually ${formatGuideValue(from, key)} to ${formatGuideValue(to, key)}` : "Too few earlier readings to know your usual";
         return (
           <li key={key}>

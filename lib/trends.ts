@@ -6,33 +6,39 @@ import { averageOf, GUIDE_SIGNALS, guideReading, MIN_WEEK_READINGS, type GuideDa
 export const TREND_KEYS = ["hrvMs", "restingHeartRateBpm", "sleepDurationMin", "sleepScore", "steps", "stressAvg"] as const satisfies readonly GuideKey[];
 export type TrendKey = (typeof TREND_KEYS)[number];
 
-export interface TrendSeries {
-  values: Array<number | null>;
-  /** The usual range on each day, from the 60 days before it. */
-  low: Array<number | null>;
-  high: Array<number | null>;
-}
+export type Readings = ReadonlyArray<number | null>;
 
 export interface TrendData {
   /** First calendar day; every list has one entry per day from here. */
   start: string;
-  series: Record<TrendKey, TrendSeries>;
+  series: Record<TrendKey, Readings>;
   trainingMinutes: Array<number | null>;
 }
 
 const round = (value: number) => Math.round(value * 10) / 10;
 
-export function buildTrendData(days: readonly GuideDay[], trainingByDay: ReadonlyMap<string, number>): TrendData {
-  const series = Object.fromEntries(TREND_KEYS.map((key) => {
+const usualRanges = new WeakMap<Readings, Map<number, [number, number] | null>>();
+
+/**
+ * The usual range on one day, from the 60 days before it. Worked out only for the days on screen
+ * and then remembered, because a full history holds tens of thousands of them.
+ */
+export function usualAt(values: Readings, key: TrendKey, index: number): [number, number] | null {
+  let ranges = usualRanges.get(values);
+  if (!ranges) usualRanges.set(values, ranges = new Map());
+  let range = ranges.get(index);
+  if (range === undefined) {
     const signal = GUIDE_SIGNALS[key];
-    const values = days.map((day) => guideReading(day, key));
-    const bands = values.map((_, index) => {
-      const before = values.slice(Math.max(0, index - BASELINE_DAYS), index).filter((value) => value !== null);
-      const usual = before.length < MIN_BASELINE_READINGS ? null : fitBaseline(before, signal);
-      return usual && [round(Math.max(signal.plausible[0], usual.low)), round(Math.min(signal.plausible[1], usual.high))];
-    });
-    return [key, { values, low: bands.map((band) => band?.[0] ?? null), high: bands.map((band) => band?.[1] ?? null) }];
-  })) as Record<TrendKey, TrendSeries>;
+    const before = known(values.slice(Math.max(0, index - BASELINE_DAYS), Math.max(0, index)));
+    const usual = before.length < MIN_BASELINE_READINGS ? null : fitBaseline(before, signal);
+    range = usual && [round(Math.max(signal.plausible[0], usual.low)), round(Math.min(signal.plausible[1], usual.high))];
+    ranges.set(index, range);
+  }
+  return range;
+}
+
+export function buildTrendData(days: readonly GuideDay[], trainingByDay: ReadonlyMap<string, number>): TrendData {
+  const series = Object.fromEntries(TREND_KEYS.map((key) => [key, days.map((day) => guideReading(day, key))])) as unknown as Record<TrendKey, Readings>;
   return {
     start: days[0].date,
     series,
@@ -60,7 +66,7 @@ const known = (values: ReadonlyArray<number | null>) => values.filter((value) =>
 
 /** Points for the days from index `from` to `to`, both included. A point without enough readings stays empty. */
 export function trendPoints(data: TrendData, key: TrendKey, from: number, to: number): TrendPoint[] {
-  const { values, low, high } = data.series[key];
+  const values = data.series[key];
   const weekly = to - from + 1 > MAX_DAILY_POINTS;
   const points: TrendPoint[] = [];
   const step = weekly ? 7 : 1;
@@ -69,8 +75,7 @@ export function trendPoints(data: TrendData, key: TrendKey, from: number, to: nu
   for (let index = first; index <= to; index += step) {
     const end = index + step - 1;
     const readings = known(values.slice(index, end + 1));
-    const lows = known(low.slice(index, end + 1));
-    const highs = known(high.slice(index, end + 1));
+    const ranges = Array.from({ length: step }, (_, day) => usualAt(values, key, index + day)).filter((range) => range !== null);
     const training = known(data.trainingMinutes.slice(index, end + 1));
     const rolling = weekly ? null : averageOf(known(values.slice(Math.max(0, index - 6), index + 1)), MIN_WEEK_READINGS);
     const value = readings.length >= (weekly ? MIN_BUCKET_READINGS : 1) ? mean(readings) : null;
@@ -80,7 +85,7 @@ export function trendPoints(data: TrendData, key: TrendKey, from: number, to: nu
       value,
       // A day without a reading breaks the line instead of being drawn through.
       average: weekly ? value : value === null ? null : rolling?.value ?? null,
-      band: lows.length && highs.length ? [mean(lows), mean(highs)] : null,
+      band: ranges.length ? [mean(ranges.map(([low]) => low)), mean(ranges.map(([, high]) => high))] : null,
       trainingMinutes: training.length ? training.reduce((sum, item) => sum + item, 0) : null,
     });
   }
@@ -99,7 +104,7 @@ export interface PeriodComparison {
 const MIN_COVERAGE = 0.5;
 
 export function comparePeriods(data: TrendData, key: TrendKey, from: number, to: number): PeriodComparison {
-  const { values } = data.series[key];
+  const values = data.series[key];
   const days = to - from + 1;
   const current = known(values.slice(from, to + 1));
   const before = from - days >= 0 ? known(values.slice(from - days, from)) : [];
