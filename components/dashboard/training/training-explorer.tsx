@@ -3,6 +3,7 @@
 import { ChevronRight, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { RunProgress } from "@/components/dashboard/training/run-progress";
+import { RunningYears } from "@/components/dashboard/training/running-years";
 import { SessionSheet, type Mornings } from "@/components/dashboard/training/session-sheet";
 import { SPORT_STYLE, SportIcon } from "@/components/dashboard/training/sport";
 import { TrainingBars } from "@/components/dashboard/training/training-bars";
@@ -61,6 +62,7 @@ export function TrainingExplorer({ packed, mornings, today, firstDay }: { packed
       </div>
 
       <TrainingBars sessions={inSport} today={today} firstDay={firstDay} selected={period} onSelect={setPeriod} />
+      {(sport === null || sport === "run") && <RunningYears sessions={sessions} today={today} firstDay={firstDay} onOpen={setOpen} />}
       <Records sessions={inSport} onOpen={setOpen} />
       {(sport === null || sport === "run") && <RunProgress sessions={sessions} today={today} onOpen={setOpen} />}
       <SessionList key={`${sport}${period?.start}`} sessions={listed} period={period} onClear={() => setPeriod(null)} onOpen={setOpen} />
