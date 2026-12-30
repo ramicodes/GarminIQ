@@ -1,13 +1,16 @@
 import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { AnomalyAlerts } from "@/components/dashboard/anomaly-alerts";
+import { TodayCard } from "@/components/dashboard/experiments/today-card";
 import { RecentActivity } from "@/components/dashboard/recent-activity";
 import { PatternExplorer } from "@/components/dashboard/today/pattern-explorer";
 import { TodayHero } from "@/components/dashboard/today/today-hero";
 import { TrainingYear } from "@/components/dashboard/today/training-year";
 import { WeekTiles } from "@/components/dashboard/today/week-tiles";
 import { authOptions } from "@/lib/auth";
-import { formatDateKey, greetingFor } from "@/lib/dates";
+import { dateFromKey, formatDateKey, greetingFor, localDateKey } from "@/lib/dates";
+import { loadExperiments } from "@/lib/experiment-data";
+import { lastDay } from "@/lib/experiments";
 import { loadOverview } from "@/lib/overview";
 import { getPrisma } from "@/lib/prisma";
 
@@ -24,7 +27,13 @@ export default async function DashboardPage() {
   });
   if (!user) return null;
   const now = new Date();
-  const overview = await loadOverview(database, session.user.id, user.timeZone, now);
+  const today = localDateKey(now, user.timeZone);
+  const [overview, experiments] = await Promise.all([
+    loadOverview(database, session.user.id, user.timeZone, now),
+    loadExperiments(database, session.user.id, today),
+  ]);
+  const running = experiments.find(({ status }) => status === "running");
+  const checkIn = running?.checkIns.find(({ date }) => date === today);
   const { averageSteps, averageSleepMin, averageHrvMs, trainingMinutes } = overview;
   const todayLabel = formatDateKey(overview.today, { weekday: "long", month: "long", day: "numeric" });
   const firstName = user.name?.split(/\s+/)[0];
@@ -41,6 +50,17 @@ export default async function DashboardPage() {
         readiness={overview.readiness}
         history={overview.history}
       />
+
+      {/* On the last night there is nothing left to check in, only the answer to wait for. */}
+      {(!running || today <= lastDay(running)) && (
+        <TodayCard
+          key={running?.id}
+          experiment={running ? {
+            id: running.id, change: running.change, days: running.days, date: today, kept: checkIn?.kept ?? null, notes: checkIn?.notes ?? [],
+            day: Math.round((dateFromKey(today).getTime() - dateFromKey(running.startDate).getTime()) / 86_400_000) + 1,
+          } : null}
+        />
+      )}
 
       <section className="pt-8 sm:pt-12">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">

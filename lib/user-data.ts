@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@prisma/client";
+import type { Experiment, ExperimentCheckIn, PrismaClient } from "@prisma/client";
 import { dateToKey } from "@/lib/dates";
 import { LONG_TRANSACTION } from "@/lib/retention";
 
@@ -29,6 +29,14 @@ function withoutIds<Row extends { id: string; userId: string }>(row: Row): Omit<
 const withDay = <Row extends { id: string; userId: string; date: Date }>(row: Row) =>
   ({ ...withoutIds(row), date: dateToKey(row.date) });
 
+const exportExperiment = ({ startDate, addedOn, stoppedOn, checkIns, ...row }: Experiment & { checkIns: ExperimentCheckIn[] }) => ({
+  ...withoutIds(row),
+  startDate: dateToKey(startDate),
+  addedOn: dateToKey(addedOn),
+  stoppedOn: stoppedOn && dateToKey(stoppedOn),
+  checkIns: checkIns.map(({ date, kept, notes }) => ({ date: dateToKey(date), kept, notes })),
+});
+
 /**
  * Everything stored about one account as JSON text, in parts so years of history never sit in memory.
  * Returns null when the account no longer exists. The password hash and Garmin credentials are left out:
@@ -53,6 +61,9 @@ export async function exportUserData(database: PrismaClient, userId: string, now
     ["alerts", pages((after) => database.anomalyAlert.findMany({ where, orderBy: [{ date: "asc" }, { id: "asc" }], ...page(after) })), withDay],
     ["failedGarminRequests", pages((after) => database.garminSyncGap.findMany({ where, orderBy: [{ date: "asc" }, { id: "asc" }], ...page(after) })), withDay],
     ["originalGarminRecords", pages((after) => database.garminRecord.findMany({ where, orderBy: [{ source: "asc" }, { recordKey: "asc" }], ...page(after) })), withoutIds],
+    ["experiments", pages((after) => database.experiment.findMany({
+      where, orderBy: [{ startDate: "asc" }, { id: "asc" }], include: { checkIns: { orderBy: { date: "asc" } } }, ...page(after),
+    })), exportExperiment],
   ];
 
   return (async function* () {
@@ -72,6 +83,7 @@ export async function exportUserData(database: PrismaClient, userId: string, now
 
 /**
  * Deletes everything imported from Garmin or derived from it, and the connection, so the next sync cannot bring it back.
+ * Experiments stay, like the profile: the person wrote them, and each can be deleted on its own page.
  * The connection goes first: a running import then either finishes before the rest is deleted or fails.
  */
 export async function deleteImportedData(database: PrismaClient, userId: string) {

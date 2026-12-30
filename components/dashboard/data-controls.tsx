@@ -26,7 +26,7 @@ export function DataControls({ retentionDays, signUpsOpen }: { retentionDays: Re
       <div className="mt-6 border-t border-line pt-5">
         <h3 className="text-sm font-semibold">Download your data</h3>
         <p className="mt-1 text-sm leading-6 text-muted">
-          One JSON file with your profile, daily health data, activities, alerts and Garmin&apos;s original records. It leaves out your password and Garmin key. The file is not encrypted, so keep it somewhere safe.
+          One JSON file with your profile, daily health data, activities, alerts, experiments and Garmin&apos;s original records. It leaves out your password and Garmin key. The file is not encrypted, so keep it somewhere safe.
         </p>
         <a
           href="/api/data/export"
@@ -43,12 +43,12 @@ export function DataControls({ retentionDays, signUpsOpen }: { retentionDays: Re
         <Deletion
           scope="imported"
           title="Delete imported data"
-          details={`Deletes all health data, activities, alerts and Garmin records, and disconnects Garmin so the data does not come back. Your ${APP_NAME} account and profile stay.`}
+          details={`Deletes all health data, activities, alerts and Garmin records, and disconnects Garmin so the data does not come back. Your ${APP_NAME} account, profile and experiments stay, but experiments can no longer show an answer.`}
         />
         <Deletion
           scope="account"
           title="Delete account"
-          details={`Deletes everything above and your ${APP_NAME} account and profile.${signUpsOpen ? "" : " Sign-ups are closed on this site, so you could not create a new account afterwards."}`}
+          details={`Deletes everything above and your ${APP_NAME} account, profile and experiments.${signUpsOpen ? "" : " Sign-ups are closed on this site, so you could not create a new account afterwards."}`}
         />
       </div>
     </section>
@@ -117,7 +117,7 @@ function Retention({ saved }: { saved: RetentionDays }) {
         </select>
       </label>
       <p className="mt-2 text-xs leading-5 text-muted">
-        With a time limit, older health data, activities, alerts and Garmin records are deleted once a day. Your profile is kept. Baselines use the last 60 days, and tested patterns use up to a year.
+        With a time limit, older health data, activities, alerts and Garmin records are deleted once a day. Your profile and experiments are kept, but an experiment needs its readings to show an answer. Baselines use the last 60 days, and tested patterns use up to a year.
       </p>
       {question ? (
         <div role="alert" className="mt-3 rounded-control bg-danger-soft p-3.5 text-sm leading-6 text-danger">

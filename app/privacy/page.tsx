@@ -15,6 +15,7 @@ const STORED = [
   ["Activities", "Type, start time, duration, distance, calories, heart rate, training effect and elevation", "Garmin"],
   ["Original Garmin records", "The complete daily summary, sleep, heart rate variability and activity-list entries as Garmin sends them. These contain more detail than the app displays, and an activity entry can include its start location.", "Garmin"],
   ["Alerts", "Notices calculated from your readings, and whether you have acknowledged them", `${APP_NAME}`],
+  ["Experiments", "The changes you choose to test, the dates, your daily check-ins, and any notes you mark, such as being ill or travelling", "You"],
   ["Garmin connection", `The credentials that let ${APP_NAME} read your Garmin data, stored encrypted, with the times and results of each sync`, "You and Garmin"],
   ["Sign-in protection", "Counters of recent sign-in and registration attempts, stored under a scrambled code rather than your email or IP address", "Your use of the site"],
 ];
@@ -162,7 +163,8 @@ export default function PrivacyPage() {
               You decide how long imported data is kept. Unless you set a limit, we keep it until you delete it, even if Garmin
               later removes its own copy. In Settings you can choose to keep only the past 90 days, 180 days or 1 year. Older
               health data, activities, alerts and Garmin records are then deleted when you save the choice and once a day after
-              that. Your account and profile are kept until you delete your account.
+              that. Your account and profile are kept until you delete your account. Experiments are kept until
+              you delete them or your account.
             </p>
             <p>
               When you delete data, it is removed from the live database immediately. Copies in backups expire within{" "}
