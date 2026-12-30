@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Eye, EyeOff, Watch } from "lucide-react";
+import { GarminKeyGuide } from "@/components/dashboard/garmin-key-guide";
 import { Button } from "@/components/ui/button";
 import { KEY_VALIDITY_DAYS } from "@/lib/garmin/status";
 import { APP_NAME } from "@/lib/site";
@@ -89,6 +90,8 @@ export function GarminConnectionForm({
         <span className="font-medium">{isConnected ? "Connected" : "Not connected"}</span>
       </div>
 
+      <GarminKeyGuide connected={isConnected} />
+
       <form className="mt-5" onSubmit={connect}>
         <label className="block text-sm font-medium">
           Garmin Personal API key
@@ -99,7 +102,7 @@ export function GarminConnectionForm({
               type={showKey ? "text" : "password"}
               autoComplete="off"
               maxLength={4096}
-              className="h-10 w-full rounded-control border border-line px-3 pr-11 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="h-10 w-full rounded-control border border-line bg-surface px-3 pr-11 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               placeholder="Paste your Garmin-issued API key"
             />
             <button type="button" onClick={() => setShowKey((value) => !value)} aria-label={showKey ? "Hide API key" : "Show API key"} className="absolute inset-y-0 right-0 grid w-10 place-items-center text-muted hover:text-primary">
@@ -130,12 +133,6 @@ export function GarminConnectionForm({
 
       {message && <p role="status" className="mt-4 rounded-control bg-primary-soft px-3 py-2 text-sm text-primary">{message}</p>}
       {error && <p role="alert" className="mt-4 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
-      <div className="mt-5 border-t border-line pt-4 text-xs leading-5 text-muted">
-        <p>To create a key, open the Personal API Key page in Garmin Connect account settings. Garmin shows the key only once.</p>
-        <a href="https://developer.garmin.com/gc-developer-program/" target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-primary hover:underline">
-          Garmin Developer Program documentation
-        </a>
-      </div>
     </section>
   );
 }
