@@ -35,7 +35,7 @@ To try the seeded sample profile, set `DEMO_USER_PASSWORD` to a unique password 
 
 ## Garmin Personal API connection
 
-Create a key on the Personal API Key page in Garmin Connect account settings. Garmin shows it once and lets you choose 30, 90, 180 or 365 days of validity. Then open **Settings** in Cadurel, paste the key and select the same validity.
+Create a key on the Personal API Key page in Garmin Connect account settings. Garmin shows it once and lets you choose 30, 90, 180 or 365 days of validity. Then open **Settings** in Cadurel, paste the key and select the same validity. Settings shows these steps, open until Garmin is connected (`components/dashboard/garmin-key-guide.tsx`).
 
 - **Storage:** Garmin access tokens last 24 hours and cannot be refreshed, so Cadurel stores the API key encrypted with AES-256-GCM and exchanges it for a new token when needed. The key is sent only to Garmin and never logged. Disconnecting deletes the key and token but keeps imported data. You can also revoke the key in Garmin Connect.
 - **Daily sync:** `vercel.json` schedules `/api/cron/garmin-sync` at 05:00 UTC (09:00 in Dubai). It needs `CRON_SECRET`. On another host, send a daily `GET` with `Authorization: Bearer <CRON_SECRET>`.
