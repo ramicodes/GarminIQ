@@ -45,6 +45,7 @@ model User {
   anomalyAlerts   AnomalyAlert[]
   garminSyncGaps  GarminSyncGap[]
   garminRecords   GarminRecord[]
+  experiments     Experiment[]
 
   @@map("users")
 }
@@ -155,6 +156,39 @@ model AnomalyAlert {
   @@unique([userId, date, type])
   @@index([userId, status, date])
   @@map("anomaly_alerts")
+}
+
+/// One change the person tries, and the one reading they expect to move.
+model Experiment {
+  id        String              @id @default(cuid())
+  userId    String
+  change    String
+  /// Allowed values of measure, hoped and days are in lib/experiments.ts.
+  measure   String
+  hoped     String
+  startDate DateTime            @db.Date
+  days      Int
+  /// The person's calendar day when they added it; later than startDate when they look back.
+  addedOn   DateTime            @db.Date
+  stoppedOn DateTime?           @db.Date
+  createdAt DateTime            @default(now())
+  checkIns  ExperimentCheckIn[]
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startDate])
+  @@map("experiments")
+}
+
+model ExperimentCheckIn {
+  id           String     @id @default(cuid())
+  experimentId String
+  date         DateTime   @db.Date
+  kept         Boolean
+  notes        String[]
+  experiment   Experiment @relation(fields: [experimentId], references: [id], onDelete: Cascade)
+
+  @@unique([experimentId, date])
+  @@map("experiment_check_ins")
 }
 
 /// No longer written; kept so existing rows are not dropped.

@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, BookOpenText, CalendarDays, ClipboardList, Ellipsis, LogOut, Settings2, Sun, TrendingUp, Watch } from "lucide-react";
+import { Activity, BookOpenText, CalendarDays, ClipboardList, Ellipsis, FlaskConical, LogOut, Settings2, Sun, TrendingUp, Watch } from "lucide-react";
 import { signOut } from "next-auth/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -13,6 +13,7 @@ import { APP_NAME } from "@/lib/site";
 
 const pages = [
   { label: "Today", href: "/dashboard", icon: Sun },
+  { label: "Experiments", href: "/dashboard/experiments", icon: FlaskConical },
   { label: "Trends", href: "/dashboard/trends", icon: TrendingUp },
   { label: "Training", href: "/dashboard/activities", icon: Activity },
   { label: "Calendar", href: "/dashboard/calendar", icon: CalendarDays },
@@ -97,7 +98,7 @@ export function DashboardShell({
       )}
       <main id="content" className="mx-auto max-w-[1320px] px-4 pb-32 pt-8 sm:px-6 lg:pb-16">{children}</main>
 
-      <nav aria-label="Main navigation" className="fixed inset-x-3 bottom-3 z-30 mx-auto grid max-w-md grid-cols-5 rounded-full border border-line/70 bg-surface p-1.5 shadow-card lg:hidden">
+      <nav aria-label="Main navigation" className="fixed inset-x-3 bottom-3 z-30 mx-auto grid max-w-md grid-cols-[1fr_1.4fr_1fr_1fr_1fr] rounded-full border border-line/70 bg-surface p-1.5 shadow-card lg:hidden">
         {pages.slice(0, PHONE_PAGES).map(({ label, href, icon: Icon }) => (
           <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined} className={phoneItem(isActive(href))}>
             <Icon size={19} aria-hidden="true" /> {label}

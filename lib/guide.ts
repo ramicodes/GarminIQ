@@ -46,7 +46,8 @@ export function weekShiftLimit(readings: number, usualReadings: number): number 
   return STANDARD_ERRORS * Math.sqrt(averageVariance(readings, WEEK_SIMILARITY) + 1 / usualReadings);
 }
 
-function trendShiftLimit(recent: number, earlier: number): number {
+/** The same for two longer stretches compared with each other. */
+export function trendShiftLimit(recent: number, earlier: number): number {
   return STANDARD_ERRORS * Math.sqrt(averageVariance(recent, MONTH_SIMILARITY) + averageVariance(earlier, MONTH_SIMILARITY));
 }
 
