@@ -17,19 +17,9 @@ export function GarminKeyGuide({ connected }: { connected: boolean }) {
         <p className="text-muted">
           A key lets {APP_NAME} read your Garmin data without your Garmin password. Garmin issues it from your own account, with no application or approval.
         </p>
-        <ol className="mt-3 list-decimal space-y-2 pl-5 marker:font-semibold marker:text-primary">
-          <li>
-            Open{" "}
-            <a href={KEY_PAGE} target="_blank" rel="noreferrer" className={LINK}>
-              Garmin&apos;s Personal API Key page <ExternalLink size={13} aria-hidden className="inline align-[-1px]" />
-            </a>{" "}
-            in a browser and sign in with the account your watch syncs to.
-          </li>
-          <li>Select <strong>Create Key</strong>, then read and accept Garmin&apos;s terms.</li>
-          <li>Choose how long the key lasts: 30, 90 or 180 days, or one year. A longer period means replacing it less often.</li>
-          <li>Select <strong>Create</strong> and copy the key before you select <strong>Done</strong>. Garmin shows it only once.</li>
+        <GarminKeySteps>
           <li>Paste the key below, choose the same period, and select <strong>{connected ? "Replace API key" : "Connect Garmin"}</strong>.</li>
-        </ol>
+        </GarminKeySteps>
         <p className="mt-4 text-muted">
           <strong className="text-ink">Lost or expired key?</strong> Create a new one on the same page, deleting the old key first if Garmin asks, and paste it here. Your imported data stays.
         </p>
@@ -39,5 +29,24 @@ export function GarminKeyGuide({ connected }: { connected: boolean }) {
         </p>
       </div>
     </details>
+  );
+}
+
+/** Making a key on Garmin's own page, followed by what to do with it. */
+export function GarminKeySteps({ children }: { children: React.ReactNode }) {
+  return (
+    <ol className="mt-3 list-decimal space-y-2 pl-5 marker:font-semibold marker:text-primary">
+      <li>
+        Open{" "}
+        <a href={KEY_PAGE} target="_blank" rel="noreferrer" className={LINK}>
+          Garmin&apos;s Personal API Key page <ExternalLink size={13} aria-hidden className="inline align-[-1px]" />
+        </a>{" "}
+        in a browser and sign in with the account your watch syncs to.
+      </li>
+      <li>Select <strong>Create Key</strong>, then read and accept Garmin&apos;s terms.</li>
+      <li>Choose how long the key lasts: 30, 90 or 180 days, or one year. A longer period means replacing it less often.</li>
+      <li>Select <strong>Create</strong> and copy the key before you select <strong>Done</strong>. Garmin shows it only once.</li>
+      {children}
+    </ol>
   );
 }

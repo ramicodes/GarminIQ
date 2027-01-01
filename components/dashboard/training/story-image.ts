@@ -21,7 +21,7 @@ export const STORY_COLORS = {
 } as const;
 export type StoryColor = keyof typeof STORY_COLORS;
 
-export async function drawStory(canvas: HTMLCanvasElement, { years, year, today, layout, color }: { years: readonly RunningYear[]; year: number; today: string; layout: StoryLayout; color: StoryColor }) {
+export async function drawStory(canvas: HTMLCanvasElement, { years, year, today, layout, color, sample }: { years: readonly RunningYear[]; year: number; today: string; layout: StoryLayout; color: StoryColor; sample: boolean }) {
   const family = getComputedStyle(document.body).fontFamily;
   // A canvas silently uses another font when the page's font hasn't arrived yet.
   await Promise.all([500, 600].map((weight) => document.fonts.load(`${weight} 40px ${family}`))).catch(() => undefined);
@@ -117,5 +117,5 @@ export async function drawStory(canvas: HTMLCanvasElement, { years, year, today,
   }
 
   write(APP_NAME, LEFT, BOTTOM, 44, palette.ink);
-  write(`${kmPerWeek(chosen, today).toFixed(1)} km a week`, RIGHT, BOTTOM, 38, palette.muted, 500, "right");
+  write(sample ? "Demo with made-up data" : `${kmPerWeek(chosen, today).toFixed(1)} km a week`, RIGHT, BOTTOM, 38, palette.muted, 500, "right");
 }

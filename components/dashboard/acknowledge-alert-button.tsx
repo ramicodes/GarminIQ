@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useIsDemo } from "@/components/dashboard/app-link";
 import { APP_NAME } from "@/lib/site";
 
 export function AcknowledgeAlertButton({ id, title }: { id: string; title: string }) {
   const router = useRouter();
+  const demo = useIsDemo();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -26,6 +28,7 @@ export function AcknowledgeAlertButton({ id, title }: { id: string; title: strin
     setPending(false);
   }
 
+  if (demo) return null;
   return (
     <>
       <button

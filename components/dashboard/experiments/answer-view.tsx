@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AppLink } from "@/components/dashboard/app-link";
 import { AnswerChart, PastShifts } from "@/components/dashboard/experiments/answer-chart";
 import { DeleteExperiment } from "@/components/dashboard/experiments/delete-experiment";
 import { KeptDays } from "@/components/dashboard/experiments/kept-days";
@@ -97,7 +97,7 @@ export function AnswerView({ experiment, answer, overlapping }: { experiment: St
           <h2 className="text-2xl font-semibold tracking-tight">{follow.title}</h2>
           <p className="mt-2 leading-7 text-muted">{follow.text}</p>
           <div className="mt-5 flex flex-wrap items-center gap-2.5">
-            <Link href={follow.href} className={`${pill} bg-primary text-on-primary hover:bg-primary/90`}>{follow.action}</Link>
+            <AppLink href={follow.href} className={`${pill} bg-primary text-on-primary hover:bg-primary/90`}>{follow.action}</AppLink>
             <DeleteExperiment id={experiment.id} />
           </div>
         </section>

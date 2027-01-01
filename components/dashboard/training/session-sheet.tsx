@@ -1,7 +1,7 @@
 "use client";
 
+import { AppLink } from "@/components/dashboard/app-link";
 import { X } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useMemo, useRef } from "react";
 import { SportIcon } from "@/components/dashboard/training/sport";
 import type { Mood } from "@/components/visual/backdrop";
@@ -86,7 +86,7 @@ export function SessionSheet({ session, sessions, mornings, onClose }: { session
           <Morning label="Resting heart rate" values={mornings.restingHeartRateBpm} index={morning} signal="restingHeartRateBpm" />
         </div>
         <p className="mt-5 text-xs leading-5 text-muted">Many things affect the next morning, so this session may not be the reason.</p>
-        <Link href={`/dashboard/calendar?d=${session.day}`} className="mt-6 inline-block text-sm font-semibold text-primary hover:underline">See the whole day</Link>
+        <AppLink href={`/dashboard/calendar?d=${session.day}`} className="mt-6 inline-block text-sm font-semibold text-primary hover:underline">See the whole day</AppLink>
       </div>
     </dialog>
   );

@@ -2,11 +2,13 @@
 
 import { Download, Share2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useIsDemo } from "@/components/dashboard/app-link";
 import { drawStory, STORY_COLORS, STORY_HEIGHT, STORY_LAYOUTS, STORY_WIDTH, type StoryColor, type StoryLayout } from "@/components/dashboard/training/story-image";
 import { formatKm, type RunningYear } from "@/lib/running-years";
 
 /** Makes the picture in the browser. Nothing is uploaded; the person decides where it goes. */
 export function StorySheet({ years, year, today, onClose }: { years: RunningYear[]; year: number; today: string; onClose: () => void }) {
+  const demo = useIsDemo();
   const dialog = useRef<HTMLDialogElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [layout, setLayout] = useState<StoryLayout>("total");
@@ -26,7 +28,7 @@ export function StorySheet({ years, year, today, onClose }: { years: RunningYear
     setProblem(null);
     // Each picture gets its own canvas, so quick changes can't mix two of them.
     const next = document.createElement("canvas");
-    void drawStory(next, { years, year, today, layout, color }).then(() => {
+    void drawStory(next, { years, year, today, layout, color, sample: demo }).then(() => {
       if (!current || !canvas.current) return;
       canvas.current.width = STORY_WIDTH;
       canvas.current.height = STORY_HEIGHT;
@@ -38,7 +40,7 @@ export function StorySheet({ years, year, today, onClose }: { years: RunningYear
       }, "image/png");
     });
     return () => { current = false; };
-  }, [color, layout, today, year, years]);
+  }, [color, demo, layout, today, year, years]);
 
   const canShare = file !== null && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
 

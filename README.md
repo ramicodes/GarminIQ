@@ -12,20 +12,16 @@ Personal health and fitness analytics dashboard. Includes a PostgreSQL/Prisma mo
 
 ## Getting started
 
-1. Copy `.env.example` to `.env` and set `DATABASE_URL`.
-2. Set `NEXTAUTH_SECRET` to a random secret and keep it outside source control. For local development, set `NEXTAUTH_URL=http://localhost:3000`.
-3. Set `GARMIN_TOKEN_ENCRYPTION_KEY` to a base64-encoded, randomly generated 32-byte key. Keep it outside source control and back it up separately; losing it means adding your Garmin API key again.
-4. Install packages, generate the Prisma client, create the database schema, and load demo data:
+1. Install packages and run `npm run setup`. It makes `.env` from `.env.example` with new values for `NEXTAUTH_SECRET`, `GARMIN_TOKEN_ENCRYPTION_KEY` and `CRON_SECRET`, and never changes an existing `.env`. Back up the encryption key separately; losing it means adding your Garmin API key again.
+2. Set `DATABASE_URL` in `.env` to an empty PostgreSQL database.
+3. Create the database tables and start the app. `npm run db:seed` before the last line adds an optional sample account:
 
    ```sh
-   npm install
-   npm run db:generate
-   npm run db:migrate
-   npm run db:seed
+   npm run db:migrate:deploy
    npm run dev
    ```
 
-5. Open `/register` to create an app account, then `/sign-in` to return. Dashboard routes require a Cadurel account.
+4. Open `/register` to create an app account, then `/sign-in` to return. Dashboard routes require a Cadurel account.
 
 Local development allows registration by default. In production, public registration is closed unless `ALLOW_PUBLIC_REGISTRATION=true` is explicitly set. The API enforces the same gate as the registration page.
 
@@ -46,6 +42,15 @@ Create a key on the Personal API Key page in Garmin Connect account settings. Ga
 - **Warnings:** the dashboard shows a notice when a sync fails, the key is within seven days of expiring, or nothing has synced for two days.
 
 To check the requests against your own account without a database, run `GARMIN_API_KEY=... npm run garmin:check`. It prints field names, counts and dates without sleep or HRV, never readings or credentials.
+
+## Demo
+
+`/demo` shows the whole dashboard to anyone, without an account, using an invented person. Nothing under it reads the database or the session.
+
+- **Data** (`lib/demo/data.ts`): about three years of readings, workouts and experiments, calculated from fixed rules and counted back from today. Alerts and answers come from the app's own code. `lib/demo/demo.test.ts` checks that they tell the same story on any day.
+- **Pages:** `/dashboard/*` and `/demo/*` share the views in `components/dashboard/views`. Each takes a `Viewer` (`lib/viewer.ts`); the demo's (`lib/demo/viewer.ts`) offers only the reads those pages make. A new query in a shared view needs support there. Use `AppLink` for links between dashboard pages, so that they stay inside the demo.
+- **Actions:** check-ins are not saved. Looking back at an earlier change works, from the address. Sync, acknowledge, stop and delete are hidden.
+- **Setup** (`/demo/setup`): how to run your own copy with your own Garmin key. Keep it in step with [Getting started](#getting-started).
 
 ## Public pages
 

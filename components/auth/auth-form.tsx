@@ -73,6 +73,12 @@ export function AuthForm({
         <p className="mt-2 text-sm leading-6 text-muted">
           {isRegister ? "Use your own account to keep your health data private." : "Sign in to see your personal health dashboard."}
         </p>
+        {!isRegister && !registrationEnabled && (
+          <div className="mt-5 rounded-control bg-primary-soft p-4 text-sm leading-6">
+            <p>No account? New ones are not open yet, but you can look around with made-up data.</p>
+            <a href="/demo" className="mt-3 flex h-11 items-center justify-center rounded-full bg-ink font-semibold text-canvas">Try the demo</a>
+          </div>
+        )}
         {/* post: before the page's script has loaded, a plain submit must not put the password in the address. */}
         <form method="post" className="mt-7 space-y-4" onSubmit={submit}>
           {isRegister && (
