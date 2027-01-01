@@ -50,8 +50,26 @@ model User {
   experiments     Experiment[]
   assistantConversations AssistantConversation[]
   assistantUsage  AssistantUsage[]
+  signInIdentities SignInIdentity[]
 
   @@map("users")
+}
+
+/// An outside account, such as Google, that signs in to this one.
+model SignInIdentity {
+  id                String   @id @default(cuid())
+  userId            String
+  provider          String
+  /// The provider's permanent id for the person. Emails can change hands, so they never identify anyone here.
+  providerAccountId String
+  /// Shown in Settings so people can tell which account they added.
+  email             String?
+  createdAt         DateTime @default(now())
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@unique([userId, provider])
+  @@map("sign_in_identities")
 }
 
 model GarminConnection {

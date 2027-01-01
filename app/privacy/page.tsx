@@ -9,7 +9,8 @@ export const metadata: Metadata = {
 };
 
 const STORED = [
-  ["Account", "Email address, optional name, and a one-way hash of your password. We never store the password itself.", "You"],
+  ["Account", "Email address, optional name, and a one-way hash of your password if you set one. We never store the password itself.", "You"],
+  ["Google sign-in", "If you use it: the ID Google gives your account, its email address and, for a new account, your name. We get no access to anything else in your Google account.", "Google"],
   ["Profile", "Age, height, weight, sex, training background and goal, all optional, your time zone, and how long you chose to keep imported data", "You"],
   ["Daily health data", "Steps, active calories, resting heart rate, heart rate variability, sleep duration and score, stress, Body Battery and blood oxygen, where your device records them", "Garmin"],
   ["Activities", "Type, start time, duration, distance, calories, heart rate, training effect and elevation", "Garmin"],
@@ -23,6 +24,7 @@ const STORED = [
 
 const RECIPIENTS = [
   ["Garmin", `Your connection credentials and the dates requested. We do not send Garmin your ${APP_NAME} profile.`, "To retrieve your data"],
+  ["Google", `Only if you sign in with Google: that you are signing in to ${APP_NAME}. No health data is sent.`, "To confirm who you are"],
   ["Vercel", "Everything that passes through the site", "Hosting"],
   ["Anthropic or OpenAI", "Only if you turn the assistant on: your questions and the readings, sessions, experiments and profile details needed to answer them. Never your name, email, Garmin credentials or activity locations. The assistant page names the provider in use.", "To write the assistant’s answers"],
   ["Neon", "All the data listed under “What we store”", "Storage"],

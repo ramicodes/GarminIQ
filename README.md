@@ -2,7 +2,7 @@
 
 Your training and recovery trends. Formerly GarminIQ; the repository, web address and internal identifiers keep the old name.
 
-Personal health and fitness analytics dashboard. Includes a PostgreSQL/Prisma model, reproducible correlated demo data, private email/password sign-in, a Garmin Personal API connection, scheduled daily sync, and responsive overview, activities, health trends, and calendar views.
+Personal health and fitness analytics dashboard. Includes a PostgreSQL/Prisma model, reproducible correlated demo data, private sign-in with a password or Google, a Garmin Personal API connection, scheduled daily sync, and responsive overview, activities, health trends, and calendar views.
 
 ## Requirements
 
@@ -28,6 +28,14 @@ Local development allows registration by default. In production, public registra
 For private production setup, keep `ALLOW_PUBLIC_REGISTRATION` unset or false and set `OWNER_BOOTSTRAP_TOKEN` to a unique secret generated with `openssl rand -base64 32`, then open `/owner-setup` over HTTPS. The page and API are unavailable whenever public registration is enabled. The first successful account creation atomically claims a unique PostgreSQL row; concurrent or later submissions cannot create another bootstrap owner. The route returns 404 when the token is absent or the claim is used. Remove the environment variable after setup. The token is compared in constant time and is never stored. If the owner account is later lost, recovery requires trusted database administration; the bootstrap claim is intentionally not deleted with an account.
 
 To try the seeded sample profile, set `DEMO_USER_PASSWORD` to a unique password of at least 12 characters in `.env` **before** running the seed command. The sample account is `demo@garminiq.local`; the password is stored as a hash, never printed, and never committed. Without that optional setting the seeded profile cannot be signed into.
+
+## Google sign-in
+
+Optional. Create an OAuth client of type "Web application" in Google Cloud with the redirect address `<NEXTAUTH_URL>/api/auth/callback/google`, and set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Without both, no Google button is shown. Cadurel asks only for name and email.
+
+- **Existing accounts:** the owner adds Google in **Settings > How you sign in**, after giving their password. The password keeps working.
+- **Matching** (`lib/google-sign-in.ts`): an account is found by Google's permanent ID, never by email. A Google account nobody has added creates an account only while public registration is open.
+- **Accounts without a password:** deleting data needs a Google sign-in from the last 10 minutes. A browser that is already signed in to Google can pass this check, so it is weaker than a password.
 
 ## Garmin Personal API connection
 
@@ -63,7 +71,7 @@ Each user controls their own data under **Settings > Your data**.
 
 - **Retention** (`lib/retention.ts`): no time limit (the default, stored as null), 90 days, 180 days or 1 year. A limit covers daily metrics, activities, alerts, sync gaps and Garmin's original rows, but not the profile. Choosing one that would delete stored data shows how much and asks first. It is applied on saving and then by the daily job, so it needs `CRON_SECRET`. Syncs and imports fetch nothing older than the limit.
 - **Download** (`/api/data/export`): one JSON file, streamed, with everything stored about the account except the password hash and Garmin credentials.
-- **Deletion** (`/api/data/delete`): either the imported data, which also disconnects Garmin so the next sync cannot restore it, or the whole account. Both need the password and take effect immediately. An import running at that moment is stopped.
+- **Deletion** (`/api/data/delete`): either the imported data, which also disconnects Garmin so the next sync cannot restore it, or the whole account. Both need the password, or a fresh Google sign-in for accounts without one, and take effect immediately. An import running at that moment is stopped.
 - **Backups:** deleted rows remain in the database provider's backups until those expire. On Neon that is the project's history window (Settings > Postgres) plus any snapshots.
 
 What is encrypted: the Garmin API key and access token are encrypted by the app with AES-256-GCM, and passwords are bcrypt hashes. Health data, profile, name and email are ordinary columns, protected by the database provider's storage encryption and TLS, not by the app. The data is linked to an account, so it is not anonymized.
@@ -114,11 +122,11 @@ The weights and limits are design choices tested on simulated data, not validate
 - Never run `npm run db:seed` in production. The seed program refuses to run when `NODE_ENV=production`.
 - Keep `ALLOW_PUBLIC_REGISTRATION` unset or false for a private deployment. Provision the owner through `/owner-setup` with a one-time `OWNER_BOOTSTRAP_TOKEN`; remove the token after the unique database claim is created.
 - Sign-in, public registration, and owner setup use shared PostgreSQL fixed-window counters (15 minutes): login is limited to 10 attempts per email and 60 per client IP; registration to 3 per email and 10 per IP; owner setup to 3 per email and 5 per IP. Keys are HMAC-SHA-256 digests using `NEXTAUTH_SECRET`; raw email addresses and IPs are not stored in the limiter table. The counter write is an atomic PostgreSQL upsert, not process memory, so Vercel instances/regions share limits. Counters are opportunistically pruned after expiry. This limiter fails closed if PostgreSQL or `NEXTAUTH_SECRET` is unavailable. Vercel overwrites `X-Forwarded-For` with the public client address; deployments behind another proxy must preserve a trusted proxy chain. A Vercel Firewall rule on `/api/auth/*` can add upstream protection, but its counters are per-region and are supplementary.
-- Before enabling public sign-up, add email verification and account recovery, and publish the privacy notice. The current app does not provide the first two.
+- Before enabling public sign-up, add email verification for password accounts and account recovery, and publish the privacy notice. The current app does not provide the first two.
 - Provision encrypted backups and point-in-time recovery with an explicit retention policy, restrict database and Vercel project access, and verify restore procedures. Health records are user-scoped in queries; the database provider remains responsible for storage encryption and backup security.
 - Set `CRON_SECRET` to at least 16 random letters and numbers for daily sync. Vercel applies changes to it on the next deployment.
 
-Required production variables: `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `GARMIN_TOKEN_ENCRYPTION_KEY`. `OWNER_BOOTSTRAP_TOKEN` is temporarily required for initial private owner setup; remove it afterward. `ALLOW_PUBLIC_REGISTRATION` is an explicit opt-in; `CRON_SECRET` is required for daily sync. The assistant needs `ASSISTANT_ALLOWED_EMAILS` and a provider key. Do not set local demo credentials in production.
+Required production variables: `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `GARMIN_TOKEN_ENCRYPTION_KEY`. `OWNER_BOOTSTRAP_TOKEN` is temporarily required for initial private owner setup; remove it afterward. `ALLOW_PUBLIC_REGISTRATION` is an explicit opt-in; `CRON_SECRET` is required for daily sync. Google sign-in needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The assistant needs `ASSISTANT_ALLOWED_EMAILS` and a provider key. Do not set local demo credentials in production.
 
 Apply the additive auth-security migration before deploying code that uses it. Its PostgreSQL counter uses `INSERT ... ON CONFLICT DO UPDATE`; PostgreSQL documents this as an atomic insert-or-update outcome under concurrency ([PostgreSQL](https://www.postgresql.org/docs/16/sql-insert.html)). Vercel's request-header documentation confirms that it overwrites `X-Forwarded-For` to prevent client IP spoofing ([Vercel](https://vercel.com/docs/headers/request-headers)); Node runtime and framework selection are pinned in the project configuration ([Vercel runtime versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions), [vercel.json](https://vercel.com/docs/project-configuration/vercel-json)).
 
