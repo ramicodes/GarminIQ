@@ -22,6 +22,7 @@ export async function WeeklyView({ viewer, searchParams }: { viewer: Viewer; sea
   return (
     <WeeklySummaryView
       summary={summary}
+      assistant={viewer.assistant}
       alerts={alerts.map(({ id, title, date }) => ({ id, title, date: dateToKey(date) }))}
       profile={{ ageYears: user.ageYears, ...readGuidanceProfile(user) }}
       previousWeek={oldestDay && monday > mondayOf(oldestDay) ? addDays(monday, -7) : null}

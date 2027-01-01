@@ -49,6 +49,7 @@ To check the requests against your own account without a database, run `GARMIN_A
 
 - **Data** (`lib/demo/data.ts`): about three years of readings, workouts and experiments, calculated from fixed rules and counted back from today. Alerts and answers come from the app's own code. `lib/demo/demo.test.ts` checks that they tell the same story on any day.
 - **Pages:** `/dashboard/*` and `/demo/*` share the views in `components/dashboard/views`. Each takes a `Viewer` (`lib/viewer.ts`); the demo's (`lib/demo/viewer.ts`) offers only the reads those pages make. A new query in a shared view needs support there. Use `AppLink` for links between dashboard pages, so that they stay inside the demo.
+- **Assistant:** never offered here (`assistant: false` in the demo's `Viewer` and layout), and its API answers only signed-in accounts on the allow list, so visitors can't spend on the AI key.
 - **Actions:** check-ins are not saved. Looking back at an earlier change works, from the address. Sync, acknowledge, stop and delete are hidden.
 - **Setup** (`/demo/setup`): how to run your own copy with your own Garmin key. Keep it in step with [Getting started](#getting-started).
 
@@ -80,6 +81,17 @@ Each view is scoped to the signed-in Cadurel user. Seed rows are available for t
 
 The Metric guide links current CDC sleep/activity/BMI guidance, MedlinePlus resting-heart-rate reference information, Garmin's Body Battery description, an AASM/Sleep Research Society adult sleep consensus statement, the FDA's pulse-oximeter limitations, and Peter Attia's *Outlive* page as a clearly separated clinician's longevity perspective. It does not infer a universal HRV target or turn Garmin scores into diagnoses or lifespan predictions.
 
+## Assistant
+
+**Ask** (`/dashboard/assistant`) is a conversation about the person's own data. It is hidden unless the account's email is in `ASSISTANT_ALLOWED_EMAILS` and `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is set, because each question is billed to that key. The demo and new accounts therefore can't use it.
+
+- **Agreement:** nothing is sent until the person agrees on the page, which names the provider. Changing the provider asks again. Turning it off deletes the conversations.
+- **What the model gets** (`lib/assistant-context.ts`): the app's own conclusions about today, and read-only tools for daily readings, averages per week, month or year, and sessions. It never gets a name, email, location or Garmin credential. The rules for its answers are in `lib/assistant.ts`.
+- **Acting on advice:** the model can suggest one experiment per answer. It opens the normal start page filled in, and nothing is saved until the person starts it.
+- **Storage** (`lib/assistant-store.ts`): questions and answers are kept, but not the readings looked up for them. They are in the download, and go with the imported data, the retention limit or the account.
+- **Limits:** 40 questions a day per account and 25 per conversation. Set a spending limit with the provider as well.
+- **Models:** `lib/assistant-model.ts` names them.
+
 ## How insights are calculated
 
 Everything is compared with the person's own history. Nothing here is a clinical threshold.
@@ -106,7 +118,7 @@ The weights and limits are design choices tested on simulated data, not validate
 - Provision encrypted backups and point-in-time recovery with an explicit retention policy, restrict database and Vercel project access, and verify restore procedures. Health records are user-scoped in queries; the database provider remains responsible for storage encryption and backup security.
 - Set `CRON_SECRET` to at least 16 random letters and numbers for daily sync. Vercel applies changes to it on the next deployment.
 
-Required production variables: `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `GARMIN_TOKEN_ENCRYPTION_KEY`. `OWNER_BOOTSTRAP_TOKEN` is temporarily required for initial private owner setup; remove it afterward. `ALLOW_PUBLIC_REGISTRATION` is an explicit opt-in; `CRON_SECRET` is required for daily sync. Do not set local demo credentials in production.
+Required production variables: `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `GARMIN_TOKEN_ENCRYPTION_KEY`. `OWNER_BOOTSTRAP_TOKEN` is temporarily required for initial private owner setup; remove it afterward. `ALLOW_PUBLIC_REGISTRATION` is an explicit opt-in; `CRON_SECRET` is required for daily sync. The assistant needs `ASSISTANT_ALLOWED_EMAILS` and a provider key. Do not set local demo credentials in production.
 
 Apply the additive auth-security migration before deploying code that uses it. Its PostgreSQL counter uses `INSERT ... ON CONFLICT DO UPDATE`; PostgreSQL documents this as an atomic insert-or-update outcome under concurrency ([PostgreSQL](https://www.postgresql.org/docs/16/sql-insert.html)). Vercel's request-header documentation confirms that it overwrites `X-Forwarded-For` to prevent client IP spoofing ([Vercel](https://vercel.com/docs/headers/request-headers)); Node runtime and framework selection are pinned in the project configuration ([Vercel runtime versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions), [vercel.json](https://vercel.com/docs/project-configuration/vercel-json)).
 

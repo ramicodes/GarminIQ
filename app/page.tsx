@@ -87,7 +87,7 @@ export default async function HomePage() {
               <li className="pb-4">You choose whether to connect Garmin, and you can disconnect at any time.</li>
               <li className="py-4">You can download your data, choose how long it is kept, or delete it whenever you like.</li>
               <li className="py-4">Your readings are used only to run your own dashboard. They are never sold or used for advertising.</li>
-              <li className="pt-4">No health data is sent to AI services.</li>
+              <li className="pt-4">No health data is sent to AI services unless you turn on the assistant and agree to it.</li>
             </ul>
           </div>
         </section>

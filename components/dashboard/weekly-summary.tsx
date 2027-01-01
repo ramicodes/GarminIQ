@@ -1,5 +1,6 @@
 import { AppAnchor, AppLink } from "@/components/dashboard/app-link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import { AskLink } from "@/components/dashboard/assistant/ask-link";
 import { SIGNAL_MOODS } from "@/components/dashboard/day-readings";
 import { SetMood } from "@/components/visual/backdrop";
 import { RangeBar } from "@/components/visual/range-bar";
@@ -42,12 +43,15 @@ export function WeeklySummaryView({
   profile,
   previousWeek,
   nextWeek,
+  assistant,
 }: {
   summary: WeeklySummary;
   alerts: Array<{ id: string; title: string; date: string }>;
   profile: GuidanceProfile & { ageYears: number | null };
   previousWeek: string | null;
   nextWeek: string | null;
+  /** Whether this account may use the assistant. */
+  assistant: boolean;
 }) {
   const headline = headlines[summary.outlook];
   const goal = goalText(summary, profile);
@@ -65,6 +69,7 @@ export function WeeklySummaryView({
           <h1 className="mt-4 max-w-4xl text-[clamp(2.25rem,5vw,4rem)] font-semibold leading-[1.02] tracking-[-0.04em]">{headline.title}</h1>
           <p className="mt-4 max-w-2xl text-[17px] leading-7 text-muted">{headline.detail}</p>
           <AppAnchor href={READ_TOGETHER_LINK} className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">How to read these signals together</AppAnchor>
+          {assistant && <div className="mt-5"><AskLink question={`What stands out in my week from ${formatDateKey(summary.start)} to ${formatDateKey(summary.end)}, and what should I do next?`}>Ask about this week</AskLink></div>}
         </div>
         <nav aria-label="Choose a week" className="flex gap-2 text-sm font-medium">
           {previousWeek && <WeekLink week={previousWeek}><ArrowLeft size={16} aria-hidden="true" /> Earlier week</WeekLink>}

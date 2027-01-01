@@ -32,6 +32,10 @@ test("the demo tells the same story on any day", async () => {
   }
 });
 
+test("the demo never offers the assistant, which is billed per question", () => {
+  assert.equal(demoViewer().assistant, false);
+});
+
 test("dashboard addresses stay inside the demo", () => {
   assert.equal(toDemoPath("/dashboard"), "/demo");
   assert.equal(toDemoPath("/dashboard/calendar?d=2027-01-01"), "/demo/calendar?d=2027-01-01");

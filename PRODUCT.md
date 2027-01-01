@@ -15,10 +15,10 @@ Cadurel helps people review wearable health and activity data, compare signals o
 Cadurel combines Garmin Personal API records with user-entered profile context in a private, account-scoped dashboard.
 
 ## Operating Context
-Users sign in to a personal dashboard with Today, Trends, Training, Calendar, Weekly, Guide, Settings, and a Garmin Personal API connection. Users can sync recent data and maintain their profile inside the app.
+Users sign in to a personal dashboard with Today, Trends, Training, Calendar, Weekly, Guide, an optional AI assistant, Settings, and a Garmin Personal API connection. Users can sync recent data and maintain their profile inside the app.
 
 ## Capabilities and Constraints
-The application uses Next.js, TypeScript, PostgreSQL, Prisma, and Garmin Connect Personal API. Garmin authorization is separate from Cadurel sign-in. Health readings and wearable scores are informational; proprietary scores are not clinical diagnoses. Age, height, and weight do not support precise individualized medical targets, and BMI is a screening measure rather than a diagnosis. No user health data is sent to external AI services.
+The application uses Next.js, TypeScript, PostgreSQL, Prisma, and Garmin Connect Personal API. Garmin authorization is separate from Cadurel sign-in. Health readings and wearable scores are informational; proprietary scores are not clinical diagnoses. Age, height, and weight do not support precise individualized medical targets, and BMI is a screening measure rather than a diagnosis. The optional assistant is the only feature that sends health data to an external AI service, and only after the person agrees on its page.
 
 ## Brand Commitments
 On 2026-12-29 the user replaced the earlier Fluent, light-gray and teal look with a bold, interactive one: dark by default with a light theme, a slowly moving background, large type and one fixed colour per signal (violet for sleep, rose for heart, amber for movement, teal for readiness). A colour names a signal and never means good or bad.

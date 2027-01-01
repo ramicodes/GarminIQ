@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, BookOpenText, CalendarDays, ClipboardList, Ellipsis, FlaskConical, LogOut, Settings2, Sun, TrendingUp, Watch } from "lucide-react";
+import { Activity, BookOpenText, CalendarDays, ClipboardList, Ellipsis, FlaskConical, LogOut, MessageCircle, Settings2, Sun, TrendingUp, Watch } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -12,7 +12,7 @@ import { ThemeToggle } from "@/components/visual/theme-toggle";
 import { DEMO_SETUP_PATH, toDemoPath } from "@/lib/demo/path";
 import { APP_NAME } from "@/lib/site";
 
-const pages = [
+const allPages = [
   { label: "Today", href: "/dashboard", icon: Sun },
   { label: "Experiments", href: "/dashboard/experiments", icon: FlaskConical },
   { label: "Trends", href: "/dashboard/trends", icon: TrendingUp },
@@ -21,6 +21,7 @@ const pages = [
   { label: "Weekly", href: "/dashboard/weekly", icon: ClipboardList },
   { label: "Guide", href: "/dashboard/metrics", icon: BookOpenText },
 ];
+const ASSISTANT = { label: "Ask", href: "/dashboard/assistant", icon: MessageCircle };
 /** The phone bar has room for four pages; the rest sit under More. */
 const PHONE_PAGES = 4;
 
@@ -29,13 +30,17 @@ export function DashboardShell({
   userName,
   garminConnected,
   garminNotice,
+  assistant,
 }: {
   children: React.ReactNode;
   userName: string;
   garminConnected: boolean;
   garminNotice: string | null;
+  /** Whether this account may use the assistant. */
+  assistant: boolean;
 }) {
   const pathname = usePathname();
+  const pages = assistant ? [...allPages, ASSISTANT] : allPages;
   const demo = useIsDemo();
   const isActive = (page: string) => {
     const href = demo ? toDemoPath(page) : page;
@@ -75,7 +80,7 @@ export function DashboardShell({
                 key={href}
                 href={href}
                 aria-current={isActive(href) ? "page" : undefined}
-                className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                className={`rounded-full px-3 py-2 text-sm font-medium transition-colors xl:px-4 ${
                   isActive(href) ? "bg-ink text-canvas" : "text-muted hover:bg-primary-soft hover:text-ink"
                 }`}
               >

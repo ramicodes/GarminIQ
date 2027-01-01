@@ -58,5 +58,5 @@ export function demoViewer(now = new Date()): Viewer {
     anomalyAlert: rows(alerts),
     experiment: rows(experiments),
   };
-  return { database: database as unknown as PrismaClient, userId: "demo" };
+  return { database: database as unknown as PrismaClient, userId: "demo", assistant: false };
 }

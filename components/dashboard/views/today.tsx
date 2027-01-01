@@ -1,5 +1,6 @@
 import { AppLink } from "@/components/dashboard/app-link";
 import { AnomalyAlerts } from "@/components/dashboard/anomaly-alerts";
+import { AskLink } from "@/components/dashboard/assistant/ask-link";
 import { TodayCard } from "@/components/dashboard/experiments/today-card";
 import { RecentActivity } from "@/components/dashboard/recent-activity";
 import { PatternExplorer } from "@/components/dashboard/today/pattern-explorer";
@@ -43,6 +44,7 @@ export async function TodayView({ viewer, greeting }: { viewer: Viewer; greeting
         readiness={overview.readiness}
         history={overview.history}
       />
+      {overview.latestDate && viewer.assistant && <AskLink question="What does today's readiness mean for my training today?">Ask what to do today</AskLink>}
 
       {/* On the last night there is nothing left to check in, only the answer to wait for. */}
       {(!running || today <= lastDay(running)) && (

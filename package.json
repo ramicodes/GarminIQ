@@ -22,7 +22,9 @@
     "db:studio": "prisma studio"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.99",
     "@ai-sdk/openai": "^4.0.111",
+    "@ai-sdk/react": "^4.0.169",
     "@prisma/adapter-pg": "^6.19.3",
     "@prisma/client": "^6.5.0",
     "ai": "^7.0.165",

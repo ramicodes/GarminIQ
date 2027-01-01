@@ -12,5 +12,5 @@ export const metadata: Metadata = {
 
 /** The dashboard with an invented person's readings. Nothing under /demo reads the database or the session. */
 export default function DemoLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <DashboardShell userName={DEMO_NAME} garminConnected={false} garminNotice={null}>{children}</DashboardShell>;
+  return <DashboardShell userName={DEMO_NAME} garminConnected={false} garminNotice={null} assistant={false}>{children}</DashboardShell>;
 }
