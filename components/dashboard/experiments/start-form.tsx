@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
+import { useIsDemo } from "@/components/dashboard/app-link";
 import { chip, pill, sendExperiment } from "@/components/dashboard/experiments/request";
 import { TREND_MOODS } from "@/components/dashboard/day-readings";
 import { useMood } from "@/components/visual/backdrop";
@@ -17,6 +18,8 @@ const DIRECTIONS: Record<Measure, Record<Hoped, string>> = {
   restingHeartRateBpm: { up: "Higher", down: "Lower" },
   stressAvg: { up: "Higher", down: "Lower" },
 };
+/** Far enough back for the longest experiment to have an answer. */
+const DEMO_LOOK_BACK_DAYS = 60;
 const usually = (measure: Measure): Hoped => (GUIDE_SIGNALS[measure].direction === 1 ? "up" : "down");
 
 export interface Draft { change: string; measure: Measure; hoped: Hoped; days: number }
@@ -29,11 +32,12 @@ export function StartForm({ today, needed, draft, running }: {
   running: boolean;
 }) {
   const router = useRouter();
+  const demo = useIsDemo();
   const [change, setChange] = useState(draft.change ?? "");
   const [measure, setMeasure] = useState<Measure>(draft.measure ?? "sleepDurationMin");
   const [hoped, setHoped] = useState<Hoped>(draft.hoped ?? usually(draft.measure ?? "sleepDurationMin"));
   const [days, setDays] = useState(draft.days ?? 28);
-  const [startDate, setStartDate] = useState(today);
+  const [startDate, setStartDate] = useState(demo ? addDays(today, -DEMO_LOOK_BACK_DAYS) : today);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   useMood(TREND_MOODS[measure]);
@@ -42,6 +46,11 @@ export function StartForm({ today, needed, draft, running }: {
 
   async function start(event: FormEvent) {
     event.preventDefault();
+    if (demo) {
+      // Nothing is stored in the demo, so the answer page works from the address.
+      router.push(`/demo/experiments/try?${new URLSearchParams({ change, measure, hoped, days: String(days), startDate })}`);
+      return;
+    }
     setPending(true);
     setError("");
     const result = await sendExperiment("", "POST", { change, measure, hoped, days, startDate });

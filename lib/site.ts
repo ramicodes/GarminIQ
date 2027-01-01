@@ -2,6 +2,7 @@
 export const APP_NAME = "Cadurel";
 export const APP_TAGLINE = "Your training and recovery trends";
 export const APP_HOST = "garminiq.vercel.app";
+export const REPOSITORY_URL = "https://github.com/ramicodes/GarminIQ";
 
 export interface PolicyFacts {
   /** Date of publication, written out, for example "5 January 2027". */

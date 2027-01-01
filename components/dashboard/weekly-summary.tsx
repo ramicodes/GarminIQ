@@ -1,5 +1,5 @@
+import { AppAnchor, AppLink } from "@/components/dashboard/app-link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import Link from "next/link";
 import { AskLink } from "@/components/dashboard/assistant/ask-link";
 import { SIGNAL_MOODS } from "@/components/dashboard/day-readings";
 import { SetMood } from "@/components/visual/backdrop";
@@ -68,7 +68,7 @@ export function WeeklySummaryView({
           </p>
           <h1 className="mt-4 max-w-4xl text-[clamp(2.25rem,5vw,4rem)] font-semibold leading-[1.02] tracking-[-0.04em]">{headline.title}</h1>
           <p className="mt-4 max-w-2xl text-[17px] leading-7 text-muted">{headline.detail}</p>
-          <a href={READ_TOGETHER_LINK} className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">How to read these signals together</a>
+          <AppAnchor href={READ_TOGETHER_LINK} className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">How to read these signals together</AppAnchor>
           {assistant && <div className="mt-5"><AskLink question={`What stands out in my week from ${formatDateKey(summary.start)} to ${formatDateKey(summary.end)}, and what should I do next?`}>Ask about this week</AskLink></div>}
         </div>
         <nav aria-label="Choose a week" className="flex gap-2 text-sm font-medium">
@@ -95,12 +95,12 @@ export function WeeklySummaryView({
           <h2 className="text-xl font-semibold tracking-tight">Training</h2>
           <TrainingBar minutes={summary.training.minutes} usual={summary.training.usualMinutes} />
           <p className="mt-4 text-sm leading-6">{trainingText(summary)}</p>
-          <Link href="/dashboard/activities" className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">Open Training</Link>
+          <AppLink href="/dashboard/activities" className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">Open Training</AppLink>
         </section>
         <section className="panel p-5 sm:p-7">
           <h2 className="text-xl font-semibold tracking-tight">For your goal</h2>
           <p className="mt-3 text-sm leading-6">
-            {goal ?? <>Choose a main goal in <Link href="/dashboard/settings#profile" className="font-medium text-primary underline underline-offset-2">Settings</Link> and this part will focus on it.</>}
+            {goal ?? <>Choose a main goal in <AppLink href="/dashboard/settings#profile" className="font-medium text-primary underline underline-offset-2">Settings</AppLink> and this part will focus on it.</>}
           </p>
           {shortNights && profile.goal !== "sleep" && (
             <p className="mt-3 text-sm leading-6 text-muted">
@@ -112,7 +112,7 @@ export function WeeklySummaryView({
           <h2 className="text-xl font-semibold tracking-tight">Alerts that began this week</h2>
           {alerts.length ? (
             <ul className="mt-3 space-y-2 text-sm leading-6">
-              {alerts.map((alert) => <li key={alert.id}><Link href={`/dashboard/calendar?d=${alert.date}`} className="block rounded-2xl bg-warning-soft px-4 py-3 font-medium text-warning hover:underline">{alert.title} <span className="font-normal">({formatDateKey(alert.date)})</span></Link></li>)}
+              {alerts.map((alert) => <li key={alert.id}><AppLink href={`/dashboard/calendar?d=${alert.date}`} className="block rounded-2xl bg-warning-soft px-4 py-3 font-medium text-warning hover:underline">{alert.title} <span className="font-normal">({formatDateKey(alert.date)})</span></AppLink></li>)}
             </ul>
           ) : <p className="mt-3 text-sm leading-6 text-muted">None.</p>}
         </section>
@@ -127,9 +127,9 @@ export function WeeklySummaryView({
 
 function WeekLink({ week, children }: { week: string; children: React.ReactNode }) {
   return (
-    <Link href={`/dashboard/weekly?week=${week}`} className="flex h-11 items-center gap-2 rounded-full border border-line bg-surface px-5 transition-colors hover:border-ink">
+    <AppLink href={`/dashboard/weekly?week=${week}`} className="flex h-11 items-center gap-2 rounded-full border border-line bg-surface px-5 transition-colors hover:border-ink">
       {children}
-    </Link>
+    </AppLink>
   );
 }
 
@@ -152,7 +152,7 @@ function SignalTile({ signal: { key, average, usual, shift }, delay }: { signal:
   const range = usual ? `Usually ${formatUsualRange(usual, key)}` : "Not enough earlier readings";
   return (
     <li className="rise panel p-5 sm:p-6" style={{ animationDelay: `${delay}ms` }}>
-      <a href={guideLink(key)} className="text-sm font-medium text-muted hover:text-ink hover:underline">{GUIDE_SIGNALS[key].label}</a>
+      <AppAnchor href={guideLink(key)} className="text-sm font-medium text-muted hover:text-ink hover:underline">{GUIDE_SIGNALS[key].label}</AppAnchor>
       <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="text-3xl font-semibold tabular-nums tracking-tight">{average ? formatGuideValue(average.value, key) : "—"}</span>
         <span className="text-sm font-medium">{shift === "higher" ? "↑ " : shift === "lower" ? "↓ " : ""}{text}</span>

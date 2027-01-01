@@ -1,3 +1,4 @@
+import { AppAnchor, AppLink, ProfileLink } from "@/components/dashboard/app-link";
 import {
   Activity,
   ArrowUpRight,
@@ -10,7 +11,6 @@ import {
 } from "lucide-react";
 import { SetMood, type Mood } from "@/components/visual/backdrop";
 import { SIGNAL_TEXT } from "@/components/visual/range-bar";
-import Link from "next/link";
 import { SignalPanel } from "@/components/dashboard/signal-panel";
 import { type GuideKey, type SignalContext } from "@/lib/guide";
 import {
@@ -107,7 +107,7 @@ export function MetricGuide({
       <header className="max-w-3xl">
         <h1 className="text-[clamp(2.25rem,5vw,4rem)] font-semibold leading-[1.02] tracking-[-0.04em]">What your numbers mean.</h1>
         <p className="mt-4 text-[17px] leading-7 text-muted">
-          What each reading is, how yours compares with your own usual, and what the evidence supports. The notes adapt to <Link href="/dashboard/settings#profile" className="font-medium text-primary underline underline-offset-2">your profile in Settings</Link>.
+          What each reading is, how yours compares with your own usual, and what the evidence supports. The notes adapt to <ProfileLink />.
         </p>
       </header>
 
@@ -190,7 +190,7 @@ export function MetricGuide({
             evidence={sleepGuidance
               ? `For your age, CDC guidance is ${sleepGuidance}. Quality, timing, regularity and how you feel in the day matter too. No score marks the line between good and bad sleep.`
               : "CDC recommendations vary by age, and most adults need 7 hours or more. Quality, timing, regularity and how you feel in the day matter too. No score marks the line between good and bad sleep."}
-            forYou={!sleepGuidance && <>Add your age in <Link href="/dashboard/settings#profile" className="font-medium underline underline-offset-2">Settings</Link> to see the recommendation for your age group.</>}
+            forYou={!sleepGuidance && <>Add your age in <AppLink href="/dashboard/settings#profile" className="font-medium underline underline-offset-2">Settings</AppLink> to see the recommendation for your age group.</>}
             source={
               <>
                 <SourceLink href="https://www.cdc.gov/sleep/about/">CDC age-based sleep recommendations</SourceLink>
@@ -220,7 +220,7 @@ export function MetricGuide({
               <>
                 <SourceLink href="https://www.cdc.gov/physical-activity-basics/guidelines/index.html">CDC activity recommendations by age</SourceLink>
                 {separator}
-                <a href="/dashboard/weekly" className="font-medium text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary">Your training last week</a>
+                <AppAnchor href="/dashboard/weekly" className="font-medium text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary">Your training last week</AppAnchor>
               </>
             }
           >

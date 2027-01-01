@@ -1,3 +1,4 @@
+import { AppAnchor } from "@/components/dashboard/app-link";
 import { AlertCircle, CircleCheck, CircleDashed } from "lucide-react";
 import type { AnomalySeverity } from "@prisma/client";
 import { AcknowledgeAlertButton } from "@/components/dashboard/acknowledge-alert-button";
@@ -90,7 +91,7 @@ function AlertItem({ alert }: { alert: AnomalyItem }) {
           </div>
           <p className="mt-1.5 text-[11px] leading-5 text-muted">
             {alert.detail}
-            {alertGuide[alert.type] && <>{" "}<a href={alertGuide[alert.type]} className="font-medium text-primary hover:underline">What this can mean</a></>}
+            {alertGuide[alert.type] && <>{" "}<AppAnchor href={alertGuide[alert.type]} className="font-medium text-primary hover:underline">What this can mean</AppAnchor></>}
           </p>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <time className="text-[11px] text-muted">
