@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { AuthForm } from "@/components/auth/auth-form";
 import { AuthFrame } from "@/components/auth/auth-frame";
 import { authOptions } from "@/lib/auth";
+import { googleCredentials } from "@/lib/google-sign-in";
 import { isPublicRegistrationEnabled } from "@/lib/registration";
 
 export default async function RegisterPage() {
@@ -23,5 +24,5 @@ export default async function RegisterPage() {
       </AuthFrame>
     );
   }
-  return <AuthForm mode="register" />;
+  return <AuthForm mode="register" googleEnabled={Boolean(googleCredentials())} />;
 }

@@ -1,26 +1,28 @@
 import { getServerSession } from "next-auth";
 import { GarminConnectionForm } from "@/components/dashboard/garmin-connection-form";
 import { DataControls } from "@/components/dashboard/data-controls";
+import { SignInMethods } from "@/components/dashboard/sign-in-methods";
 import { ProfileEditor } from "@/components/dashboard/profile-editor";
 import { GarminSyncStatus } from "@/components/dashboard/garmin-sync-status";
 import { authOptions } from "@/lib/auth";
 import { addDays, dateToKey, DEFAULT_TIME_ZONE, formatDateKey } from "@/lib/dates";
 import { FULL_HISTORY_FLOOR, oldestStoredDay } from "@/lib/garmin/runner";
+import { GOOGLE, googleCredentials, isRecentSignIn } from "@/lib/google-sign-in";
 import { getPrisma } from "@/lib/prisma";
 import { isPublicRegistrationEnabled } from "@/lib/registration";
 import { isRetentionDays } from "@/lib/retention";
 import { readGuidanceProfile } from "@/lib/profile";
-import { APP_NAME } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ google?: string | string[] }> }) {
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return null;
+  if (!session?.user.id) return null;
   const userId = session.user.id;
+  const { google: googleNotice } = await searchParams;
   const database = getPrisma();
   const [user, connection, gapGroups, storedDays, storedActivities, records] = await Promise.all([
-    database.user.findUnique({ where: { id: userId }, select: { timeZone: true, retentionDays: true, ageYears: true, heightCm: true, weightKg: true, sex: true, trainingBackground: true, goal: true } }),
+    database.user.findUnique({ where: { id: userId }, select: { email: true, passwordHash: true, signInIdentities: { where: { provider: GOOGLE }, select: { email: true } }, timeZone: true, retentionDays: true, ageYears: true, heightCm: true, weightKg: true, sex: true, trainingBackground: true, goal: true } }),
     database.garminConnection.findUnique({
       where: { userId },
       select: {
@@ -40,9 +42,10 @@ export default async function SettingsPage() {
     database.activity.count({ where: { userId } }),
     database.garminRecord.count({ where: { userId } }),
   ]);
-  const timeZone = user?.timeZone ?? DEFAULT_TIME_ZONE;
+  if (!user) return null;
+  const timeZone = user.timeZone ?? DEFAULT_TIME_ZONE;
   const oldest = await oldestStoredDay(database, userId, timeZone);
-  const retentionDays = isRetentionDays(user?.retentionDays) ? user.retentionDays : null;
+  const retentionDays = isRetentionDays(user.retentionDays) ? user.retentionDays : null;
   const historyStart = connection?.historyStart ? dateToKey(connection.historyStart) : null;
   const nextEnd = connection?.historyNextEnd ? dateToKey(connection.historyNextEnd) : null;
   const fullDate = (key: string) => formatDateKey(key, { dateStyle: "medium" });
@@ -54,7 +57,7 @@ export default async function SettingsPage() {
         <p className="mt-4 text-[17px] text-muted">Manage your profile, your Garmin connection and your data.</p>
       </div>
       <ProfileEditor
-        profile={{ ageYears: user?.ageYears ?? null, heightCm: user?.heightCm ?? null, weightKg: user?.weightKg ?? null, ...readGuidanceProfile(user) }}
+        profile={{ ageYears: user.ageYears ?? null, heightCm: user.heightCm ?? null, weightKg: user.weightKg ?? null, ...readGuidanceProfile(user) }}
         timeZone={timeZone}
         timeZones={[...new Set([timeZone, "UTC", ...Intl.supportedValuesOf("timeZone")])].sort()}
       />
@@ -79,13 +82,20 @@ export default async function SettingsPage() {
           gaps={gapGroups.map((group) => ({ source: group.source, days: group._count }))}
         />
       )}
-      <DataControls retentionDays={retentionDays} signUpsOpen={isPublicRegistrationEnabled()} />
-      <section className="mt-5 panel p-5 sm:p-8">
-        <h2 className="text-xl font-semibold tracking-tight">Sign-in and Garmin are separate</h2>
-        <p className="mt-2 text-sm leading-6 text-muted">
-          Your {APP_NAME} email and password authenticate you to this app. A Personal API key authorizes Garmin data access; it does not sign you in to Garmin Connect or act as your Garmin password.
-        </p>
-      </section>
+      <SignInMethods
+        email={user.email}
+        hasPassword={Boolean(user.passwordHash)}
+        google={user.signInIdentities[0] ?? null}
+        googleAvailable={Boolean(googleCredentials())}
+        notice={typeof googleNotice === "string" ? googleNotice : undefined}
+      />
+      <DataControls
+        retentionDays={retentionDays}
+        signUpsOpen={isPublicRegistrationEnabled()}
+        confirmation={user.passwordHash
+          ? { by: "password" }
+          : { by: "google", email: user.signInIdentities[0]?.email ?? user.email, recent: isRecentSignIn(session.signedInAt) }}
+      />
     </div>
   );
 }

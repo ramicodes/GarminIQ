@@ -4,7 +4,7 @@ import { getPrisma } from "@/lib/prisma";
 
 export const AUTH_RATE_LIMIT_WINDOW_SECONDS = 15 * 60;
 
-export type AuthAttemptKind = "login" | "registration" | "owner-bootstrap" | "deletion";
+export type AuthAttemptKind = "login" | "registration" | "owner-bootstrap" | "deletion" | "sign-in-change";
 
 export interface AuthRateLimitInput {
   kind: AuthAttemptKind;
@@ -27,6 +27,7 @@ const LIMITS: Record<AuthAttemptKind, { email: number; ip: number }> = {
   registration: { email: 3, ip: 10 },
   "owner-bootstrap": { email: 3, ip: 5 },
   deletion: { email: 10, ip: 60 },
+  "sign-in-change": { email: 10, ip: 60 },
 };
 
 function digestBucket(secret: string, scope: string, value: string) {

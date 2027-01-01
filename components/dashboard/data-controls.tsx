@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Download } from "lucide-react";
+import { GoogleButton } from "@/components/auth/google-button";
 import { Button } from "@/components/ui/button";
 import { formatDateKey } from "@/lib/dates";
 import { RETENTION_DAYS, type ExpiredData, type RetentionChange, type RetentionDays } from "@/lib/retention";
@@ -18,7 +19,10 @@ const plural = (count: number, one: string, many: string) => `${count.toLocaleSt
 const describe = ({ days, activities }: ExpiredData) =>
   `${plural(days, "day", "days")} of health data and ${plural(activities, "activity", "activities")}`;
 
-export function DataControls({ retentionDays, signUpsOpen }: { retentionDays: RetentionDays; signUpsOpen: boolean }) {
+/** How the person proves it is them: a password, or for accounts without one a fresh Google sign-in. */
+export type Confirmation = { by: "password" } | { by: "google"; email: string; recent: boolean };
+
+export function DataControls({ retentionDays, signUpsOpen, confirmation }: { retentionDays: RetentionDays; signUpsOpen: boolean; confirmation: Confirmation }) {
   return (
     <section className="mt-5 panel p-5 sm:p-8">
       <h2 className="text-xl font-semibold tracking-tight">Your data</h2>
@@ -35,18 +39,20 @@ export function DataControls({ retentionDays, signUpsOpen }: { retentionDays: Re
           <Download size={15} /> Download my data
         </a>
       </div>
-      <div className="mt-6 border-t border-line pt-5">
+      <div id="delete" className="mt-6 scroll-mt-24 border-t border-line pt-5">
         <h3 className="text-sm font-semibold">Delete your data</h3>
         <p className="mt-1 text-sm leading-6 text-muted">
           Deletion is immediate and cannot be undone, so download your data first if you may want it. Garmin&apos;s own copy is not affected. Copies in database backups remain until those backups expire.
         </p>
         <Deletion
           scope="imported"
+          confirmation={confirmation}
           title="Delete imported data"
           details={`Deletes all health data, activities, alerts and Garmin records, and disconnects Garmin so the data does not come back. Your ${APP_NAME} account, profile and experiments stay, but experiments can no longer show an answer.`}
         />
         <Deletion
           scope="account"
+          confirmation={confirmation}
           title="Delete account"
           details={`Deletes everything above and your ${APP_NAME} account, profile and experiments.${signUpsOpen ? "" : " Sign-ups are closed on this site, so you could not create a new account afterwards."}`}
         />
@@ -138,7 +144,7 @@ function Retention({ saved }: { saved: RetentionDays }) {
   );
 }
 
-function Deletion({ scope, title, details }: { scope: "imported" | "account"; title: string; details: string }) {
+function Deletion({ scope, title, details, confirmation }: { scope: "imported" | "account"; title: string; details: string; confirmation: Confirmation }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
@@ -179,12 +185,22 @@ function Deletion({ scope, title, details }: { scope: "imported" | "account"; ti
     <div className="mt-4 rounded-control border border-line bg-canvas p-3.5">
       <p className="text-sm font-semibold">{title}</p>
       <p className="mt-1 text-sm leading-6 text-muted">{details}</p>
-      {open ? (
+      {open && confirmation.by === "google" && !confirmation.recent ? (
+        <div className="mt-3">
+          <p className="text-sm leading-6">First confirm that it is you. Nothing is deleted until you come back and choose it here.</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <GoogleButton label="Confirm with Google" callbackUrl="/dashboard/settings#delete" emailHint={confirmation.email} className="h-10 text-sm" />
+            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+          </div>
+        </div>
+      ) : open ? (
         <form className="mt-3" onSubmit={remove}>
-          <label className="block text-sm font-medium">
+          {confirmation.by === "google" ? (
+            <p className="text-sm leading-6">You are signed in as <strong className="break-all font-semibold">{confirmation.email}</strong>. This cannot be undone.</p>
+          ) : <label className="block text-sm font-medium">
             Enter your {APP_NAME} password to confirm
             <input required autoFocus name="password" type="password" autoComplete="current-password" maxLength={128} className={`${FIELD} mt-1.5 sm:max-w-sm`} />
-          </label>
+          </label>}
           <div className="mt-3 flex flex-wrap gap-2">
             <Button type="submit" className={DANGER_BUTTON} disabled={pending}>
               {pending ? "Deleting…" : scope === "account" ? "Permanently delete my account" : "Permanently delete imported data"}

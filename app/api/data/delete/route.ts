@@ -1,8 +1,8 @@
-import { compare } from "bcryptjs";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
-import { checkAuthAttempt, getClientIpFromHeaders } from "@/lib/auth-rate-limit";
+import { confirmPassword } from "@/lib/confirm-password";
+import { isRecentSignIn } from "@/lib/google-sign-in";
 import { getPrisma } from "@/lib/prisma";
 import { readBoundedJsonRequest } from "@/lib/registration";
 import { deleteAccount, deleteImportedData } from "@/lib/user-data";
@@ -10,7 +10,10 @@ import { deleteAccount, deleteImportedData } from "@/lib/user-data";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-/** Deletes imported data or the whole account. Both need the password, so an open browser is not enough. */
+/**
+ * Deletes imported data or the whole account. Both need the password, so an open browser is not enough.
+ * Accounts without a password need a Google sign-in from the last few minutes instead.
+ */
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
@@ -25,21 +28,21 @@ export async function POST(request: Request) {
   if (scope !== "imported" && scope !== "account") {
     return NextResponse.json({ error: "Choose what to delete." }, { status: 400 });
   }
-  if (typeof password !== "string" || !password) {
-    return NextResponse.json({ error: "Enter your password." }, { status: 400 });
-  }
 
   const database = getPrisma();
   const userId = session.user.id;
   try {
     const user = await database.user.findUnique({ where: { id: userId }, select: { email: true, passwordHash: true } });
     if (!user) return NextResponse.json({ error: "This account no longer exists." }, { status: 401 });
-    const clientIp = getClientIpFromHeaders(request.headers);
-    if (!(await checkAuthAttempt({ kind: "deletion", email: user.email, clientIp }))) {
-      return NextResponse.json({ error: "Too many attempts. Try again in 15 minutes." }, { status: 429 });
-    }
-    if (!user.passwordHash || !(await compare(password, user.passwordHash))) {
-      return NextResponse.json({ error: "That password is not correct. Nothing was deleted." }, { status: 403 });
+    if (user.passwordHash) {
+      if (typeof password !== "string" || !password) {
+        return NextResponse.json({ error: "Enter your password." }, { status: 400 });
+      }
+      const result = await confirmPassword({ email: user.email, passwordHash: user.passwordHash }, password, "deletion", request.headers);
+      if (result === "limited") return NextResponse.json({ error: "Too many attempts. Try again in 15 minutes." }, { status: 429 });
+      if (result === "wrong") return NextResponse.json({ error: "That password is not correct. Nothing was deleted." }, { status: 403 });
+    } else if (!isRecentSignIn(session.signedInAt)) {
+      return NextResponse.json({ error: "Nothing was deleted. Reload the page and confirm with Google again." }, { status: 403 });
     }
     await (scope === "account" ? deleteAccount : deleteImportedData)(database, userId);
     return NextResponse.json({ deleted: scope });

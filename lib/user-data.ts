@@ -47,6 +47,7 @@ export async function exportUserData(database: PrismaClient, userId: string, now
     where: { id: userId },
     select: {
       email: true, name: true, ageYears: true, heightCm: true, weightKg: true, sex: true, trainingBackground: true, goal: true, timeZone: true, retentionDays: true, assistantAgreedTo: true, createdAt: true, updatedAt: true,
+      signInIdentities: { select: { provider: true, email: true, createdAt: true } },
       assistantUsage: { orderBy: { day: "asc" }, select: { day: true, questions: true } },
       garminConnection: {
         select: { connectedAt: true, lastSyncAt: true, lastAttemptAt: true, lastSyncError: true, apiKeyExpiresAt: true },
