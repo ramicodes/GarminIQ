@@ -52,11 +52,14 @@ export default async function HomePage() {
               day compares with your own history.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
-              <a href={registrationOpen ? "/register" : "/sign-in"} className="inline-flex h-14 items-center rounded-full bg-primary px-8 text-base font-semibold text-on-primary transition-transform hover:scale-[1.03]">
-                {registrationOpen ? "Create an account" : "Sign in"}
+              <a href="/demo" className="inline-flex h-14 items-center rounded-full bg-primary px-8 text-base font-semibold text-on-primary transition-transform hover:scale-[1.03]">
+                Try the demo
               </a>
-              {!registrationOpen && <span className="rounded-full border border-line bg-surface/80 px-4 py-2 text-sm text-muted">New accounts are not open yet</span>}
+              <a href={registrationOpen ? "/register" : "/demo/setup"} className="inline-flex h-14 items-center rounded-full border border-line bg-surface/80 px-7 text-base font-semibold transition-colors hover:border-ink">
+                {registrationOpen ? "Create an account" : "Use your own data"}
+              </a>
             </div>
+            <p className="mt-4 text-sm text-muted">No account needed. The demo uses made-up data.{!registrationOpen && " New accounts are not open yet."}</p>
           </div>
           <LivePreview />
         </section>

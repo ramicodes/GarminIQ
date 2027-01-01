@@ -6,12 +6,13 @@
     "node": "26.x"
   },
   "scripts": {
+    "setup": "node scripts/setup-env.mjs",
     "dev": "next dev",
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test lib/*.test.ts lib/garmin/*.test.ts",
+    "test": "tsx --test lib/*.test.ts lib/garmin/*.test.ts lib/demo/*.test.ts",
     "test:db": "tsx --test --test-concurrency=1 lib/db/*.test.ts",
     "garmin:check": "tsx scripts/garmin-check.ts",
     "db:generate": "prisma generate",

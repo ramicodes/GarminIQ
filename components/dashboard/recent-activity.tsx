@@ -1,3 +1,4 @@
+import { AppAnchor } from "@/components/dashboard/app-link";
 import { Activity, ArrowUpRight, Clock3, Footprints } from "lucide-react";
 
 export interface RecentActivityItem {
@@ -17,9 +18,9 @@ export function RecentActivity({ activities, timeZone }: { activities: RecentAct
           <div className="text-xs font-medium text-muted">TRAINING LOG</div>
           <h2 className="mt-2 text-lg font-semibold tracking-tight">Recent activity</h2>
         </div>
-        <a href="/dashboard/activities" className="grid size-9 place-items-center rounded-control border border-line text-muted transition-colors hover:bg-primary-soft hover:text-primary" aria-label="View all activities">
+        <AppAnchor href="/dashboard/activities" className="grid size-9 place-items-center rounded-control border border-line text-muted transition-colors hover:bg-primary-soft hover:text-primary" aria-label="View all activities">
           <ArrowUpRight size={16} />
-        </a>
+        </AppAnchor>
       </div>
       <div className="mt-4 divide-y divide-line">
         {activities.length ? activities.map((activity) => (

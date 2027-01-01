@@ -2,11 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useIsDemo } from "@/components/dashboard/app-link";
 import { pill, sendExperiment } from "@/components/dashboard/experiments/request";
 
 /** Asks once more, because an experiment and its check-ins cannot be brought back. */
 export function DeleteExperiment({ id }: { id: string }) {
   const router = useRouter();
+  const demo = useIsDemo();
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -21,6 +23,7 @@ export function DeleteExperiment({ id }: { id: string }) {
     router.push("/dashboard/experiments");
     router.refresh();
   }
+  if (demo) return null;
   if (!asking) return <button type="button" onClick={() => setAsking(true)} className={`${pill} text-muted hover:text-ink`}>Delete</button>;
   return (
     <div className="flex flex-wrap items-center gap-2.5">

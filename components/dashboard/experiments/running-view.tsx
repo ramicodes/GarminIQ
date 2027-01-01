@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useIsDemo } from "@/components/dashboard/app-link";
 import { DeleteExperiment } from "@/components/dashboard/experiments/delete-experiment";
 import { dayLabel, KeptDays } from "@/components/dashboard/experiments/kept-days";
 import { chip, pill, sendExperiment } from "@/components/dashboard/experiments/request";
@@ -16,6 +17,7 @@ const long = (day: string) => formatDateKey(day, { month: "long", day: "numeric"
 
 export function RunningView({ experiment, today }: { experiment: StoredExperiment; today: string }) {
   const router = useRouter();
+  const demo = useIsDemo();
   const end = lastDay(experiment);
   const days = lastDays(end, experiment.days);
   const latest = today < end ? today : end;
@@ -33,8 +35,9 @@ export function RunningView({ experiment, today }: { experiment: StoredExperimen
   async function save(next: CheckIn) {
     const before = checkIns;
     setCheckIns([...checkIns.filter((item) => item.date !== next.date), next]);
-    setMessage("");
+    setMessage(demo ? "In the demo, check-ins aren't saved." : "");
     setError("");
+    if (demo) return;
     setPending(true);
     const result = await sendExperiment(`/${experiment.id}`, "PUT", next);
     setPending(false);
@@ -100,7 +103,7 @@ export function RunningView({ experiment, today }: { experiment: StoredExperimen
       <section className="panel p-5 sm:p-8">
         <h2 className="text-2xl font-semibold tracking-tight">The answer stays closed until {long(answerDay(experiment))}</h2>
         <p className="mt-2 max-w-[70ch] leading-7 text-muted">Early results swing a lot, and seeing them can change what you do.</p>
-        <div className="mt-5 flex flex-wrap items-center gap-2.5">
+        {!demo && <div className="mt-5 flex flex-wrap items-center gap-2.5">
           {asking ? (
             <>
               <p className="w-full text-sm leading-6">Stopping now means this experiment never gets an answer.</p>
@@ -109,7 +112,7 @@ export function RunningView({ experiment, today }: { experiment: StoredExperimen
             </>
           ) : <button type="button" onClick={() => setAsking(true)} className={`${pill} border border-line hover:bg-primary-soft`}>Stop early</button>}
           {!asking && <DeleteExperiment id={experiment.id} />}
-        </div>
+        </div>}
       </section>
     </div>
   );

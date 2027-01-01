@@ -2,13 +2,14 @@
 
 import { Activity, BookOpenText, CalendarDays, ClipboardList, Ellipsis, FlaskConical, LogOut, Settings2, Sun, TrendingUp, Watch } from "lucide-react";
 import { signOut } from "next-auth/react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { AppLink, useIsDemo } from "@/components/dashboard/app-link";
 import { GarminSyncButton } from "@/components/dashboard/garmin-sync-button";
 import { Backdrop } from "@/components/visual/backdrop";
 import { Mark } from "@/components/visual/mark";
 import { ThemeToggle } from "@/components/visual/theme-toggle";
+import { DEMO_SETUP_PATH, toDemoPath } from "@/lib/demo/path";
 import { APP_NAME } from "@/lib/site";
 
 const pages = [
@@ -35,20 +36,28 @@ export function DashboardShell({
   garminNotice: string | null;
 }) {
   const pathname = usePathname();
-  const isActive = (href: string) => pathname === href || (href !== "/dashboard" && pathname.startsWith(`${href}/`));
+  const demo = useIsDemo();
+  const isActive = (page: string) => {
+    const href = demo ? toDemoPath(page) : page;
+    return pathname === href || (page !== "/dashboard" && pathname.startsWith(`${href}/`));
+  };
   const initials = userName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join("") || "U";
   const account = (
     <>
       <div className="px-3 pb-2 pt-1">
         <div className="truncate text-sm font-semibold">{userName}</div>
         <div className="mt-1 flex items-center gap-1.5 text-xs text-muted">
-          <Watch size={13} aria-hidden="true" /> {garminConnected ? "Garmin connected" : "Garmin not connected"}
+          <Watch size={13} aria-hidden="true" /> {demo ? "Made-up data" : garminConnected ? "Garmin connected" : "Garmin not connected"}
         </div>
       </div>
-      <MenuLink href="/dashboard/settings" icon={<Settings2 size={17} />}>Settings</MenuLink>
-      <button type="button" onClick={() => void signOut({ callbackUrl: "/sign-in" })} className={menuItem}>
-        <LogOut size={17} /> Sign out
-      </button>
+      <MenuLink href="/dashboard/settings" icon={<Settings2 size={17} />}>{demo ? "Use your own data" : "Settings"}</MenuLink>
+      {demo ? (
+        <MenuLink href="/" icon={<LogOut size={17} />}>Leave the demo</MenuLink>
+      ) : (
+        <button type="button" onClick={() => void signOut({ callbackUrl: "/sign-in" })} className={menuItem}>
+          <LogOut size={17} /> Sign out
+        </button>
+      )}
     </>
   );
 
@@ -57,12 +66,12 @@ export function DashboardShell({
       <a href="#content" className="sr-only z-50 rounded-control bg-primary px-4 py-2 text-on-primary focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
       <header className="sticky top-0 z-30 px-3 pt-3 sm:px-5">
         <div className="mx-auto flex h-14 max-w-[1320px] items-center justify-between gap-2 rounded-full border border-line/70 bg-surface/90 pl-4 pr-2 shadow-card">
-          <Link href="/dashboard" className="flex items-center gap-2 text-base font-semibold tracking-tight">
+          <AppLink href="/dashboard" className="flex items-center gap-2 text-base font-semibold tracking-tight">
             <Mark size={28} /> {APP_NAME}
-          </Link>
+          </AppLink>
           <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
             {pages.map(({ label, href }) => (
-              <Link
+              <AppLink
                 key={href}
                 href={href}
                 aria-current={isActive(href) ? "page" : undefined}
@@ -71,11 +80,15 @@ export function DashboardShell({
                 }`}
               >
                 {label}
-              </Link>
+              </AppLink>
             ))}
           </nav>
           <div className="flex items-center gap-1">
-            <GarminSyncButton connected={garminConnected} />
+            {demo ? (
+              <AppLink href={DEMO_SETUP_PATH} className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-primary px-4 text-sm font-medium text-on-primary transition-colors hover:bg-primary/90">
+                Use your own data
+              </AppLink>
+            ) : <GarminSyncButton connected={garminConnected} />}
             <ThemeToggle />
             <Menu
               label="Account"
@@ -89,10 +102,15 @@ export function DashboardShell({
         </div>
       </header>
 
+      {demo && (
+        <p className="mx-auto mt-3 max-w-[1320px] px-7 text-center text-sm text-muted sm:px-9">
+          You&apos;re in the demo. Alex isn&apos;t a real person, and every reading is made up.
+        </p>
+      )}
       {garminNotice && (
         <div role="status" className="mx-auto mt-3 max-w-[1320px] px-3 sm:px-5">
           <p className="rounded-card bg-warning-soft px-5 py-3 text-sm text-warning">
-            {garminNotice} <Link href="/dashboard/settings" className="font-semibold underline">Open Settings</Link>
+            {garminNotice} <AppLink href="/dashboard/settings" className="font-semibold underline">Open Settings</AppLink>
           </p>
         </div>
       )}
@@ -100,9 +118,9 @@ export function DashboardShell({
 
       <nav aria-label="Main navigation" className="fixed inset-x-3 bottom-3 z-30 mx-auto grid max-w-md grid-cols-[1fr_1.4fr_1fr_1fr_1fr] rounded-full border border-line/70 bg-surface p-1.5 shadow-card lg:hidden">
         {pages.slice(0, PHONE_PAGES).map(({ label, href, icon: Icon }) => (
-          <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined} className={phoneItem(isActive(href))}>
+          <AppLink key={href} href={href} aria-current={isActive(href) ? "page" : undefined} className={phoneItem(isActive(href))}>
             <Icon size={19} aria-hidden="true" /> {label}
-          </Link>
+          </AppLink>
         ))}
         <Menu
           label="More pages"
@@ -125,7 +143,7 @@ const phoneItem = (active: boolean) =>
 const menuItem = "flex w-full items-center gap-3 rounded-control px-3 py-2.5 text-left text-sm font-medium transition-colors hover:bg-primary-soft";
 
 function MenuLink({ href, icon, children }: { href: string; icon: React.ReactNode; children: React.ReactNode }) {
-  return <Link href={href} className={menuItem}>{icon} {children}</Link>;
+  return <AppLink href={href} className={menuItem}>{icon} {children}</AppLink>;
 }
 
 function Menu({ label, button, children, className = "", panelClassName }: {

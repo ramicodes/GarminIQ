@@ -1,7 +1,7 @@
 "use client";
 
+import { AppAnchor, AppLink } from "@/components/dashboard/app-link";
 import { X, ZoomOut } from "lucide-react";
-import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useMood } from "@/components/visual/backdrop";
@@ -160,7 +160,7 @@ export function HealthTrendsExplorer({ data, verdicts, initialMeasure, initialRa
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2 className="text-2xl font-semibold tracking-tight">{formatDateKey(selected, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</h2>
-              <Link href={`/dashboard/calendar?d=${selected}`} className="mt-1 inline-block text-sm font-semibold text-primary hover:underline">Open this day in the calendar</Link>
+              <AppLink href={`/dashboard/calendar?d=${selected}`} className="mt-1 inline-block text-sm font-semibold text-primary hover:underline">Open this day in the calendar</AppLink>
             </div>
             <button type="button" aria-label="Close day details" onClick={() => setSelected(null)} className="grid size-10 place-items-center rounded-full text-muted hover:bg-primary-soft hover:text-ink"><X size={18} /></button>
           </div>
@@ -169,7 +169,7 @@ export function HealthTrendsExplorer({ data, verdicts, initialMeasure, initialRa
       )}
       <p className="text-xs leading-5 text-muted">
         Training and a change in a reading can happen together without one causing the other. This describes your readings and is not medical advice.{" "}
-        <a href={guideLink(measure)} className="font-semibold text-primary hover:underline">What {lowerLabel(measure)} {measure === "steps" ? "mean" : "means"}</a>
+        <AppAnchor href={guideLink(measure)} className="font-semibold text-primary hover:underline">What {lowerLabel(measure)} {measure === "steps" ? "mean" : "means"}</AppAnchor>
       </p>
     </div>
   );

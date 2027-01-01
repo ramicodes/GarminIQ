@@ -1,7 +1,7 @@
 "use client";
 
+import { AppAnchor, AppLink } from "@/components/dashboard/app-link";
 import { ArrowRight } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Aura } from "@/components/visual/aura";
 import { useMood, type Mood } from "@/components/visual/backdrop";
@@ -110,7 +110,7 @@ export function TodayHero({ greeting, dateLabel, readiness, history }: {
         <p className="mt-3 text-xs leading-5 text-muted xl:min-h-10">
           {view === "score"
             ? "Select a reading to see its last 60 days around the ring."
-            : <><Link href={`/dashboard/trends?m=${view}`} className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">Open the full trend <ArrowRight size={13} /></Link>{" · "}<a href={guideLink(view)} className="font-semibold text-primary hover:underline">What it means</a></>}
+            : <><AppLink href={`/dashboard/trends?m=${view}`} className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">Open the full trend <ArrowRight size={13} /></AppLink>{" · "}<AppAnchor href={guideLink(view)} className="font-semibold text-primary hover:underline">What it means</AppAnchor></>}
         </p>
       </div>
     </section>
