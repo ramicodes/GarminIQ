@@ -7,3 +7,5 @@
 node_modules
 *.tsbuildinfo
 *.log
+/Documentation/
+client_secret*.json
