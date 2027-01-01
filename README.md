@@ -131,3 +131,7 @@ Readiness and anomaly summaries are informational, illustrative signals—not me
 - `npm run test:db` (needs a migrated PostgreSQL database in `DATABASE_URL`)
 - `npm run build`
 - `npm run db:studio`
+
+## License
+
+[MIT](LICENSE): you may use, change and share the code, as long as you keep the copyright and license notice. Each person still needs their own Garmin key, under Garmin's terms.
