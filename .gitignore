@@ -14,3 +14,7 @@ pnpm-debug.log*
 next-env.d.ts
 
 .vercel
+
+# Private notes and keys: never publish
+/Documentation/
+client_secret*.json
