@@ -46,7 +46,8 @@ export async function exportUserData(database: PrismaClient, userId: string, now
   const user = await database.user.findUnique({
     where: { id: userId },
     select: {
-      email: true, name: true, ageYears: true, heightCm: true, weightKg: true, sex: true, trainingBackground: true, goal: true, timeZone: true, retentionDays: true, createdAt: true, updatedAt: true,
+      email: true, name: true, ageYears: true, heightCm: true, weightKg: true, sex: true, trainingBackground: true, goal: true, timeZone: true, retentionDays: true, assistantAgreedTo: true, createdAt: true, updatedAt: true,
+      assistantUsage: { orderBy: { day: "asc" }, select: { day: true, questions: true } },
       garminConnection: {
         select: { connectedAt: true, lastSyncAt: true, lastAttemptAt: true, lastSyncError: true, apiKeyExpiresAt: true },
       },
@@ -64,6 +65,7 @@ export async function exportUserData(database: PrismaClient, userId: string, now
     ["experiments", pages((after) => database.experiment.findMany({
       where, orderBy: [{ startDate: "asc" }, { id: "asc" }], include: { checkIns: { orderBy: { date: "asc" } } }, ...page(after),
     })), exportExperiment],
+    ["assistantConversations", pages((after) => database.assistantConversation.findMany({ where, orderBy: [{ createdAt: "asc" }, { id: "asc" }], ...page(after) })), withoutIds],
   ];
 
   return (async function* () {
@@ -83,6 +85,7 @@ export async function exportUserData(database: PrismaClient, userId: string, now
 
 /**
  * Deletes everything imported from Garmin or derived from it, and the connection, so the next sync cannot bring it back.
+ * Assistant conversations go too, because the answers quote readings.
  * Experiments stay, like the profile: the person wrote them, and each can be deleted on its own page.
  * The connection goes first: a running import then either finishes before the rest is deleted or fails.
  */
@@ -95,6 +98,7 @@ export async function deleteImportedData(database: PrismaClient, userId: string)
     await transaction.dailyMetric.deleteMany({ where });
     await transaction.anomalyAlert.deleteMany({ where });
     await transaction.garminSyncGap.deleteMany({ where });
+    await transaction.assistantConversation.deleteMany({ where });
     await transaction.user.update({ where: { id: userId }, data: { alertsCheckedThrough: null }, select: { id: true } });
   }, LONG_TRANSACTION);
 }

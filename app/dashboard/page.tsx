@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { AnomalyAlerts } from "@/components/dashboard/anomaly-alerts";
+import { AskLink } from "@/components/dashboard/assistant/ask-link";
 import { TodayCard } from "@/components/dashboard/experiments/today-card";
 import { RecentActivity } from "@/components/dashboard/recent-activity";
 import { PatternExplorer } from "@/components/dashboard/today/pattern-explorer";
 import { TodayHero } from "@/components/dashboard/today/today-hero";
 import { TrainingYear } from "@/components/dashboard/today/training-year";
 import { WeekTiles } from "@/components/dashboard/today/week-tiles";
+import { assistantFor } from "@/lib/assistant-model";
 import { authOptions } from "@/lib/auth";
 import { dateFromKey, formatDateKey, greetingFor, localDateKey } from "@/lib/dates";
 import { loadExperiments } from "@/lib/experiment-data";
@@ -23,7 +25,7 @@ export default async function DashboardPage() {
   const database = getPrisma();
   const user = await database.user.findUnique({
     where: { id: session.user.id },
-    select: { name: true, timeZone: true },
+    select: { name: true, email: true, timeZone: true },
   });
   if (!user) return null;
   const now = new Date();
@@ -50,6 +52,7 @@ export default async function DashboardPage() {
         readiness={overview.readiness}
         history={overview.history}
       />
+      {overview.latestDate && assistantFor(user.email) && <AskLink question="What does today's readiness mean for my training today?">Ask what to do today</AskLink>}
 
       {/* On the last night there is nothing left to check in, only the answer to wait for. */}
       {(!running || today <= lastDay(running)) && (

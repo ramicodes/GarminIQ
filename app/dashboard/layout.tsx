@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { assistantFor } from "@/lib/assistant-model";
 import { authOptions } from "@/lib/auth";
 import { connectionNotice } from "@/lib/garmin/status";
 import { getPrisma } from "@/lib/prisma";
@@ -40,6 +41,7 @@ export default async function AuthenticatedDashboardLayout({
       userName={user.name?.trim() || user.email}
       garminConnected={Boolean(user.garminConnection)}
       garminNotice={garminNotice}
+      assistant={Boolean(assistantFor(user.email))}
     >
       {children}
     </DashboardShell>

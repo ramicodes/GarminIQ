@@ -59,6 +59,8 @@ async function deleteExpired(transaction: Prisma.TransactionClient, userId: stri
   const days = await transaction.dailyMetric.deleteMany({ where: { userId, date } });
   await transaction.anomalyAlert.deleteMany({ where: { userId, date } });
   await transaction.garminSyncGap.deleteMany({ where: { userId, date } });
+  // Answers quote readings, so a conversation left untouched for that long goes as well.
+  await transaction.assistantConversation.deleteMany({ where: { userId, updatedAt: { lt: where.startedAt.lt } } });
   return { days: days.count, activities: activities.count };
 }
 

@@ -1,5 +1,6 @@
 import { getServerSession } from "next-auth";
 import { WeeklySummaryView } from "@/components/dashboard/weekly-summary";
+import { assistantFor } from "@/lib/assistant-model";
 import { authOptions } from "@/lib/auth";
 import { addDays, dateToKey, localDateKey } from "@/lib/dates";
 import { loadWeeklySummary } from "@/lib/guide-data";
@@ -18,7 +19,7 @@ export default async function WeeklySummaryPage({ searchParams }: { searchParams
   const [user, oldest] = await Promise.all([
     database.user.findUnique({
       where: { id: userId },
-      select: { ageYears: true, sex: true, trainingBackground: true, goal: true, timeZone: true },
+      select: { email: true, ageYears: true, sex: true, trainingBackground: true, goal: true, timeZone: true },
     }),
     database.dailyMetric.findFirst({ where: { userId }, orderBy: { date: "asc" }, select: { date: true } }),
   ]);
@@ -30,6 +31,7 @@ export default async function WeeklySummaryPage({ searchParams }: { searchParams
   return (
     <WeeklySummaryView
       summary={summary}
+      assistant={Boolean(assistantFor(user.email))}
       alerts={alerts.map(({ id, title, date }) => ({ id, title, date: dateToKey(date) }))}
       profile={{ ageYears: user.ageYears, ...readGuidanceProfile(user) }}
       previousWeek={oldestDay && monday > mondayOf(oldestDay) ? addDays(monday, -7) : null}

@@ -16,6 +16,7 @@ const STORED = [
   ["Original Garmin records", "The complete daily summary, sleep, heart rate variability and activity-list entries as Garmin sends them. These contain more detail than the app displays, and an activity entry can include its start location.", "Garmin"],
   ["Alerts", "Notices calculated from your readings, and whether you have acknowledged them", `${APP_NAME}`],
   ["Experiments", "The changes you choose to test, the dates, your daily check-ins, and any notes you mark, such as being ill or travelling", "You"],
+  ["Assistant conversations", "The questions you ask the AI assistant, its answers, and how many you asked each day, if you turn it on", "You and the AI provider"],
   ["Garmin connection", `The credentials that let ${APP_NAME} read your Garmin data, stored encrypted, with the times and results of each sync`, "You and Garmin"],
   ["Sign-in protection", "Counters of recent sign-in and registration attempts, stored under a scrambled code rather than your email or IP address", "Your use of the site"],
 ];
@@ -23,6 +24,7 @@ const STORED = [
 const RECIPIENTS = [
   ["Garmin", `Your connection credentials and the dates requested. We do not send Garmin your ${APP_NAME} profile.`, "To retrieve your data"],
   ["Vercel", "Everything that passes through the site", "Hosting"],
+  ["Anthropic or OpenAI", "Only if you turn the assistant on: your questions and the readings, sessions, experiments and profile details needed to answer them. Never your name, email, Garmin credentials or activity locations. The assistant page names the provider in use.", "To write the assistant’s answers"],
   ["Neon", "All the data listed under “What we store”", "Storage"],
 ];
 
@@ -126,9 +128,11 @@ export default function PrivacyPage() {
 
           <Section title="Artificial intelligence">
             <p>
-              {APP_NAME} does not use artificial intelligence to process your data. We do not send your data to AI services,
-              and we do not use it to train AI models. Readiness and other summaries come from fixed calculations. If this
-              changes, we will update this policy and ask for your explicit consent first.
+              {APP_NAME} has an optional assistant that answers questions about your data with an AI model. It is off until you
+              agree on its page, which names the AI provider. Nothing is sent to an AI service before that. We do not use your
+              data to train AI models, and the provider’s terms say that it does not either by default. Providers normally
+              delete what they receive within 30 days. You can turn the assistant off at any time, which also deletes its
+              conversations. Readiness and other summaries come from fixed calculations, not from AI.
             </p>
           </Section>
 
@@ -164,7 +168,8 @@ export default function PrivacyPage() {
               later removes its own copy. In Settings you can choose to keep only the past 90 days, 180 days or 1 year. Older
               health data, activities, alerts and Garmin records are then deleted when you save the choice and once a day after
               that. Your account and profile are kept until you delete your account. Experiments are kept until
-              you delete them or your account.
+              you delete them or your account. Assistant conversations are kept until you delete them, turn the
+              assistant off or delete your imported data, and your time limit applies to them too.
             </p>
             <p>
               When you delete data, it is removed from the live database immediately. Copies in backups expire within{" "}
