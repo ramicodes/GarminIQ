@@ -120,7 +120,7 @@ export function describeToday(data: AssistantData): string {
     `Today is ${formatDateKey(today, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} (${today}), time zone ${data.timeZone}.`,
     newest ? `Records run from ${data.firstDay} to ${newest}.` : "No readings are stored yet.",
     `Profile: age ${ageYears ?? "not given"}; sex ${choice("sex")}; training background ${choice("trainingBackground")}; main goal ${choice("goal")}.${minimumSleep ? ` Public guidance for this age is at least ${hours(minimumSleep)} of sleep.` : ""}`,
-    `\nReadiness: ${readinessText(data.readiness)}.`,
+    `\n${data.readiness.kind === "recovery" ? "Recovery trend (resting heart rate and time asleep only, as no HRV or sleep score arrives)" : "Readiness"}: ${readinessText(data.readiness)}.`,
     `\nReadings:\n${ASSISTANT_SIGNALS.map((key) => signalLine(days, key)).join("\n")}`,
     `\nTraining in the past 7 days: ${hours(week.minutes)}${bySport.length ? `: ${bySport.join(", ")}` : ""}. ${week.usual === null ? "Too little history for a usual week." : `The 8 weeks before averaged ${hours(week.usual)} a week, so this is ${week.change === "usual" ? "similar" : `clearly ${week.change}`}.`}`,
     runs.length ? runs.join("\n") : null,

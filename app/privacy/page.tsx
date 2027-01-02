@@ -12,19 +12,21 @@ const STORED = [
   ["Account", "Email address, optional name, and a one-way hash of your password if you set one. We never store the password itself.", "You"],
   ["Google sign-in", "If you use it: the ID Google gives your account, its email address and, for a new account, your name. We get no access to anything else in your Google account.", "Google"],
   ["Profile", "Age, height, weight, sex, training background and goal, all optional, your time zone, and how long you chose to keep imported data", "You"],
-  ["Daily health data", "Steps, active calories, resting heart rate, heart rate variability, sleep duration and score, stress, Body Battery and blood oxygen, where your device records them", "Garmin"],
-  ["Activities", "Type, start time, duration, distance, calories, heart rate, training effect and elevation", "Garmin"],
+  ["Daily health data", "Steps, active calories, resting heart rate, heart rate variability, sleep duration and score, stress, Body Battery and blood oxygen, where your device records them", "Garmin, or Google Health if you connect it"],
+  ["Activities", "Type, start time, duration, distance, calories, heart rate, training effect and elevation", "Garmin, or Google Health if you connect it"],
   ["Original Garmin records", "The complete daily summary, sleep, heart rate variability and activity-list entries as Garmin sends them. These contain more detail than the app displays, and an activity entry can include its start location.", "Garmin"],
   ["Alerts", "Notices calculated from your readings, and whether you have acknowledged them", `${APP_NAME}`],
   ["Experiments", "The changes you choose to test, the dates, your daily check-ins, and any notes you mark, such as being ill or travelling", "You"],
   ["Assistant conversations", "The questions you ask the AI assistant, its answers, and how many you asked each day, if you turn it on", "You and the AI provider"],
   ["Garmin connection", `The credentials that let ${APP_NAME} read your Garmin data, stored encrypted, with the times and results of each sync`, "You and Garmin"],
+  ["Google Health connection", "If you connect it: a credential that only lets us read sleep, health measurements and activity, stored encrypted, with the times and results of each sync", "Google"],
+  ["Invitation", "Your email address, if the operator invited you", "The operator"],
   ["Sign-in protection", "Counters of recent sign-in and registration attempts, stored under a scrambled code rather than your email or IP address", "Your use of the site"],
 ];
 
 const RECIPIENTS = [
   ["Garmin", `Your connection credentials and the dates requested. We do not send Garmin your ${APP_NAME} profile.`, "To retrieve your data"],
-  ["Google", `Only if you sign in with Google: that you are signing in to ${APP_NAME}. No health data is sent.`, "To confirm who you are"],
+  ["Google", `If you sign in with Google: that you are signing in to ${APP_NAME}. If you connect Google Health: your credential and the dates requested. We send Google no health data.`, "To confirm who you are and to retrieve your data"],
   ["Vercel", "Everything that passes through the site", "Hosting"],
   ["Anthropic or OpenAI", "Only if you turn the assistant on: your questions and the readings, sessions, experiments and profile details needed to answer them. Never your name, email, Garmin credentials or activity locations. The assistant page names the provider in use.", "To write the assistant’s answers"],
   ["Neon", "All the data listed under “What we store”", "Storage"],
@@ -122,10 +124,13 @@ export default function PrivacyPage() {
               "to sign you in and protect accounts against misuse",
             ]} />
             <p>
-              Health data is sensitive, so we process it only with your consent. You give it by connecting Garmin and by
+              Health data is sensitive, so we process it only with your consent. You give it by connecting Garmin or Google Health and by
               entering profile details, and you can withdraw it at any time as described below.
             </p>
-            <p>We do not sell your data, show advertising, or use your data for marketing.</p>
+            <p>
+              We do not sell your data, show advertising, or use your data for marketing. What we receive from Google Health is
+              used and shared only as the Google API Services User Data Policy allows, including its Limited Use requirements.
+            </p>
           </Section>
 
           <Section title="Artificial intelligence">
@@ -150,15 +155,15 @@ export default function PrivacyPage() {
             </p>
           </Section>
 
-          <Section title="Your Garmin connection">
+          <Section title="Your Garmin or Google Health connection">
             <p>
-              You choose whether to connect Garmin, and you can disconnect in Settings at any time. Disconnecting deletes the
+              You choose whether to connect Garmin or Google Health, and you can disconnect in Settings at any time. Disconnecting deletes the
               stored credentials and stops new data from arriving.{" "}
               <strong className="font-semibold text-ink">It does not delete data already imported</strong>, so that you keep
-              your history. To delete that too, use “Delete imported data” in Settings, which also disconnects Garmin.
+              your history. To delete that too, use “Delete imported data” in Settings, which also disconnects them. For Google Health, both also withdraw our access at Google.
             </p>
             <p>
-              You can also withdraw {APP_NAME}’s access from your Garmin account. Your use of Garmin’s own services is covered
+              You can also withdraw {APP_NAME}’s access from your Garmin or Google account. Your use of Garmin’s own services is covered
               by{" "}
               <a href="https://www.garmin.com/privacy/connect" className="font-semibold text-primary hover:underline">Garmin’s privacy policy</a>.
             </p>
@@ -185,7 +190,7 @@ export default function PrivacyPage() {
               "download your data as a file, including Garmin’s original records",
               "choose how long imported data is kept",
               "delete your imported data, or your whole account",
-              "disconnect Garmin, which withdraws your consent to receive new data",
+              "disconnect Garmin or Google Health, which withdraws your consent to receive new data",
             ]} />
             <p>
               Write to <Contact /> to correct something you cannot change in the app, to object to how we use your data, or if
@@ -203,14 +208,14 @@ export default function PrivacyPage() {
 
           <Section title="Security">
             <p>
-              The site is served over HTTPS. Passwords are hashed, and Garmin credentials are encrypted with AES-256-GCM before
+              The site is served over HTTPS. Passwords are hashed, and Garmin and Google Health credentials are encrypted with AES-256-GCM before
               they are stored. Neon encrypts everything in the database and accepts only encrypted connections. Each account can
               see only its own data, and repeated sign-in attempts are limited.
             </p>
             <p>Your data is linked to your account so that we can show it to you, which means it is not anonymous.</p>
             <p>
               No system is completely secure. If a breach affects your data, we will tell you without undue delay, and notify
-              Garmin and the authorities where required.
+              Garmin or Google and the authorities where required.
             </p>
           </Section>
 

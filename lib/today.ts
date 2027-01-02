@@ -1,5 +1,5 @@
 import { plausibleReading, type DayRecord, type SignalKey } from "@/lib/baseline";
-import { computeReadiness } from "@/lib/readiness";
+import { computeReadiness, scoreKind } from "@/lib/readiness";
 
 export const HISTORY_DAYS = 60;
 
@@ -12,8 +12,10 @@ export interface HistoryDay extends Record<SignalKey, number | null> {
 /** The past 60 days, oldest first and ending with the last day in the list. */
 export function buildHistory(days: readonly DayRecord[]): HistoryDay[] {
   const start = Math.max(0, days.length - HISTORY_DAYS);
+  // One kind for the whole ring, so its days can be compared.
+  const kind = scoreKind(days);
   return days.slice(start).map((day, offset) => {
-    const readiness = computeReadiness(days.slice(0, start + offset + 1));
+    const readiness = computeReadiness(days.slice(0, start + offset + 1), kind);
     return {
       date: day.date,
       score: readiness.status === "scored" ? readiness.score : null,

@@ -9,10 +9,15 @@ import {
   exchangeGarminPersonalApiKey,
   GarminPersonalApiError,
 } from "@/lib/garmin/personal-api";
+import { lockSources, usesGoogleHealth } from "@/lib/google-health/sync";
 import { getPrisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 const MAX_BODY_BYTES = 8_192;
+const usesOther = () => NextResponse.json(
+  { error: "This account uses Google Health. Delete the imported data first, under Your data. An account uses one source." },
+  { status: 409 },
+);
 
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions);
@@ -46,6 +51,9 @@ export async function POST(request: Request) {
   }
 
   try {
+    if (await usesGoogleHealth(getPrisma(), session.user.id)) {
+      return usesOther();
+    }
     const token = await exchangeGarminPersonalApiKey(body.apiKey);
     const database = getPrisma();
     const user = await database.user.findUniqueOrThrow({
@@ -61,12 +69,18 @@ export async function POST(request: Request) {
       lastSyncError: null,
     };
     const initialState = initialSyncState(localDateKey(new Date(), user.timeZone));
-    await database.garminConnection.upsert({
-      where: { userId: session.user.id },
-      // Replacing a key keeps import progress.
-      update: { ...credentials, ...(user.garminConnection?.historyStart ? {} : initialState) },
-      create: { userId: session.user.id, ...credentials, ...initialState },
+    const saved = await database.$transaction(async (transaction) => {
+      await lockSources(transaction, session.user.id);
+      if (await usesGoogleHealth(transaction, session.user.id)) return false;
+      await transaction.garminConnection.upsert({
+        where: { userId: session.user.id },
+        // Replacing a key keeps import progress.
+        update: { ...credentials, ...(user.garminConnection?.historyStart ? {} : initialState) },
+        create: { userId: session.user.id, ...credentials, ...initialState },
+      });
+      return true;
     });
+    if (!saved) return usesOther();
     return NextResponse.json({ connected: true });
   } catch (error) {
     if (error instanceof GarminPersonalApiError) {

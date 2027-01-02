@@ -28,14 +28,14 @@ export async function TodayView({ viewer, greeting }: { viewer: Viewer; greeting
   ]);
   const running = experiments.find(({ status }) => status === "running");
   const checkIn = running?.checkIns.find(({ date }) => date === today);
-  const { averageSteps, averageSleepMin, averageHrvMs, trainingMinutes } = overview;
+  const { averageSteps, averageSleepMin, averageHrvMs, averageRestingHeartRate, trainingMinutes } = overview;
   const todayLabel = formatDateKey(overview.today, { weekday: "long", month: "long", day: "numeric" });
   const firstName = user.name?.split(/\s+/)[0];
   return (
     <div className="space-y-5 sm:space-y-6">
       {!overview.latestDate && (
         <p className="rounded-card bg-primary-soft px-5 py-4 text-sm leading-6">
-          No health data yet. Connect Garmin in <AppLink href="/dashboard/settings" className="font-semibold text-primary underline">Settings</AppLink>, then press Sync.
+          No health data yet. Connect your data in <AppLink href="/dashboard/settings" className="font-semibold text-primary underline">Settings</AppLink>, then press Sync.
         </p>
       )}
       <TodayHero
@@ -44,7 +44,7 @@ export async function TodayView({ viewer, greeting }: { viewer: Viewer; greeting
         readiness={overview.readiness}
         history={overview.history}
       />
-      {overview.latestDate && viewer.assistant && <AskLink question="What does today's readiness mean for my training today?">Ask what to do today</AskLink>}
+      {overview.latestDate && viewer.assistant && <AskLink question="What does today's score mean for my training today?">Ask what to do today</AskLink>}
 
       {/* On the last night there is nothing left to check in, only the answer to wait for. */}
       {(!running || today <= lastDay(running)) && (
@@ -62,7 +62,7 @@ export async function TodayView({ viewer, greeting }: { viewer: Viewer; greeting
           <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Your last seven days</h2>
           <AppLink href="/dashboard/weekly" className="text-sm font-semibold text-primary hover:underline">Last week against your usual</AppLink>
         </div>
-        <WeekTiles week={overview.week} averages={{ steps: averageSteps, sleepDurationMin: averageSleepMin, hrvMs: averageHrvMs, trainingMinutes }} />
+        <WeekTiles week={overview.week} averages={{ steps: averageSteps, sleepDurationMin: averageSleepMin, hrvMs: averageHrvMs, restingHeartRateBpm: averageRestingHeartRate, trainingMinutes }} heart={overview.readiness.kind === "recovery" ? "restingHeartRateBpm" : "hrvMs"} />
       </section>
 
       <PatternExplorer relationships={overview.relationships} />

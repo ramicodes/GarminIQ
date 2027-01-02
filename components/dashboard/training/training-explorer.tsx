@@ -29,7 +29,7 @@ export function TrainingExplorer({ packed, mornings, today, firstDay }: { packed
     return (
       <div className="panel px-6 py-20 text-center">
         <h1 className="text-3xl font-semibold tracking-tight">No training recorded yet</h1>
-        <p className="mt-2 text-muted">Your sessions appear here after the first Garmin sync.</p>
+        <p className="mt-2 text-muted">Your sessions appear here after the first sync.</p>
       </div>
     );
   }

@@ -104,7 +104,7 @@ function Row({ label, value, note, bar }: { label: string; value: string; note: 
 
 function Morning({ label, values, index, signal }: { label: string; values: Readings; index: number; signal: "hrvMs" | "restingHeartRateBpm" }) {
   const value = values[index] ?? null;
-  if (value === null) return <Row label={label} value="No reading" note="Garmin sent nothing for that day." />;
+  if (value === null) return <Row label={label} value="No reading" note="Nothing arrived for that day." />;
   const usual = usualAt(values, signal, index);
   if (!usual) return <Row label={label} value={formatReading(value, signal)} note="Too few earlier readings to know your usual." />;
   const [low, high] = usual;

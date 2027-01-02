@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
 import { confirmPassword } from "@/lib/confirm-password";
+import { withdrawalOf } from "@/lib/google-health/sync";
 import { isRecentSignIn } from "@/lib/google-sign-in";
 import { getPrisma } from "@/lib/prisma";
 import { readBoundedJsonRequest } from "@/lib/registration";
@@ -44,7 +45,9 @@ export async function POST(request: Request) {
     } else if (!isRecentSignIn(session.signedInAt)) {
       return NextResponse.json({ error: "Nothing was deleted. Reload the page and confirm with Google again." }, { status: 403 });
     }
+    const withdraw = await withdrawalOf(database, userId);
     await (scope === "account" ? deleteAccount : deleteImportedData)(database, userId);
+    await withdraw();
     return NextResponse.json({ deleted: scope });
   } catch (error) {
     console.error("Data could not be deleted.", error instanceof Error ? error.name : "UnknownError");

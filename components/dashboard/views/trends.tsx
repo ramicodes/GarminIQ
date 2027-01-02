@@ -18,7 +18,7 @@ export async function TrendsView({ viewer, searchParams }: { viewer: Viewer; sea
     <HealthTrendsExplorer
       data={buildTrendData(days, training)}
       verdicts={verdicts}
-      initialMeasure={TREND_KEYS.find((key) => key === m) ?? "hrvMs"}
+      initialMeasure={TREND_KEYS.find((key) => key === m) ?? (days.some(({ hrvMs }) => hrvMs !== null) ? "hrvMs" : "sleepDurationMin")}
       initialRange={trendRange(r)}
     />
   );

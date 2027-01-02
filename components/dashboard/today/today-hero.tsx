@@ -9,7 +9,7 @@ import { RangeBar, SIGNAL_TEXT } from "@/components/visual/range-bar";
 import { formatReading, SIGNALS, type SignalKey } from "@/lib/baseline";
 import { formatDateKey } from "@/lib/dates";
 import { guideLink } from "@/lib/guide";
-import { TYPICAL_SCORE, type Readiness, type ReadinessPart } from "@/lib/readiness";
+import { SCORE_NAME, TYPICAL_SCORE, type Readiness, type ReadinessPart } from "@/lib/readiness";
 import { standing, STANDING_TEXT, type HistoryDay } from "@/lib/today";
 
 export type HaloView = "score" | SignalKey;
@@ -35,13 +35,19 @@ function headline(readiness: Readiness) {
   return "Well below your usual.";
 }
 
+const MISSING_NAMES: Record<SignalKey, string> = {
+  hrvMs: "HRV", sleepScore: "a sleep score", restingHeartRateBpm: "resting heart rate", sleepDurationMin: "time asleep",
+};
+
 function explanation(readiness: Readiness) {
   if (readiness.status === "learning") {
-    return `Readiness compares you with your own past 60 days. It has ${readiness.readings} of the ${readiness.needed} nights with HRV and a sleep score that it needs.`;
+    return readiness.kind === "recovery"
+      ? `Your recovery trend compares you with your own past 60 days. It has ${readiness.readings} of the ${readiness.needed} nights with a resting heart rate and time asleep that it needs.`
+      : `Readiness compares you with your own past 60 days. It has ${readiness.readings} of the ${readiness.needed} nights with HRV and a sleep score that it needs.`;
   }
   if (readiness.status === "missing") {
-    const names = readiness.missing.map((key) => (key === "hrvMs" ? "HRV" : "a sleep score")).join(" or ");
-    return `There is no usable reading of ${names} for last night. Sync Garmin once your watch has uploaded it.`;
+    const names = readiness.missing.map((key) => MISSING_NAMES[key]).join(" or ");
+    return `There is no usable reading of ${names} for last night. Sync again once your watch has uploaded it.`;
   }
   const moved = readiness.parts.filter((part) => part.points).sort((a, b) => Math.abs(b.points!) - Math.abs(a.points!)).slice(0, 2);
   if (!moved.length) return `A typical day for you scores ${TYPICAL_SCORE}, and nothing moved today's score.`;
@@ -90,13 +96,13 @@ export function TodayHero({ greeting, dateLabel, readiness, history }: {
         <p className="text-sm font-medium text-muted">{greeting} · {dateLabel}</p>
         <h1 className="mt-4 text-[clamp(2.75rem,6vw,4.75rem)] font-semibold leading-[0.98] tracking-[-0.045em]">{headline(readiness)}</h1>
         <p className="mt-5 max-w-md text-[17px] leading-7 text-muted">{explanation(readiness)}</p>
-        <p className="mt-4 max-w-md text-xs leading-5 text-muted">This compares you with yourself. It is not medical advice.</p>
+        <p className="mt-4 max-w-md text-xs leading-5 text-muted">{readiness.kind === "recovery" && "Your recovery trend uses resting heart rate and time asleep, because Google Health passes on no HRV. It is a rougher guide than a readiness score. "}This compares you with yourself. It is not medical advice.</p>
       </div>
 
       <Halo key={view} view={view} readiness={readiness} part={part} history={history} />
 
       <div className="order-3 lg:col-span-2 xl:col-span-1">
-        <div role="group" aria-label="Choose what the ring shows" className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-1">
+        <div role="group" aria-label="Choose what the ring shows" className={`grid grid-cols-2 gap-3 xl:grid-cols-1 ${readiness.parts.length > 2 ? "lg:grid-cols-4" : ""}`}>
           {readiness.parts.map((item, index) => (
             <SignalButton
               key={item.key}
@@ -188,7 +194,7 @@ export function Halo({ view, readiness, part, history }: { view: HaloView; readi
   const counted = useCountUp(readiness.status === "scored" ? readiness.score : null, view === "score");
   const centre = active === null && view === "score" ? (counted === null ? "—" : String(counted)) : format(value);
   const [number, ...units] = centre.split(" ");
-  const caption = active !== null ? formatDateKey(day.date, { weekday: "short", month: "short", day: "numeric" }) : view === "score" ? "Morning readiness" : SIGNALS[view].label;
+  const caption = active !== null ? formatDateKey(day.date, { weekday: "short", month: "short", day: "numeric" }) : view === "score" ? SCORE_NAME[readiness.kind] : SIGNALS[view].label;
   const comparison = value !== null && band ? STANDING_TEXT[standing(value, ...band)] : value === null ? "No reading" : "";
 
   function point(event: React.PointerEvent) {
@@ -216,7 +222,7 @@ export function Halo({ view, readiness, part, history }: { view: HaloView; readi
         viewBox={`0 0 ${SIZE} ${SIZE}`}
         tabIndex={0}
         role="slider"
-        aria-label={`${view === "score" ? "Readiness" : SIGNALS[view].label}, last ${history.length} days`}
+        aria-label={`${view === "score" ? SCORE_NAME[readiness.kind] : SIGNALS[view].label}, last ${history.length} days`}
         aria-valuemin={0}
         aria-valuemax={last}
         aria-valuenow={index}
