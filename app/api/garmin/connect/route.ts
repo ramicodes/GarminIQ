@@ -9,6 +9,7 @@ import {
   exchangeGarminPersonalApiKey,
   GarminPersonalApiError,
 } from "@/lib/garmin/personal-api";
+import { usesGoogleHealth } from "@/lib/google-health/sync";
 import { getPrisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -46,6 +47,9 @@ export async function POST(request: Request) {
   }
 
   try {
+    if (await usesGoogleHealth(getPrisma(), session.user.id)) {
+      return NextResponse.json({ error: "This account uses Google Health. Delete the imported data first, under Your data. An account uses one source." }, { status: 409 });
+    }
     const token = await exchangeGarminPersonalApiKey(body.apiKey);
     const database = getPrisma();
     const user = await database.user.findUniqueOrThrow({

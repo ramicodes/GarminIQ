@@ -6,14 +6,19 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { APP_NAME } from "@/lib/site";
 
+export type DataSource = "garmin" | "google-health";
+export const SOURCE_NAME: Record<DataSource, string> = { garmin: "Garmin", "google-health": "Google Health" };
+
 interface SyncResponse {
   metricsProcessed?: number;
   activitiesProcessed?: number;
   warnings?: string[];
+  complete?: boolean;
+  onlyOtherApps?: boolean;
   error?: string;
 }
 
-export function GarminSyncButton({ connected }: { connected: boolean }) {
+export function SyncButton({ source }: { source: DataSource | null }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
@@ -24,10 +29,10 @@ export function GarminSyncButton({ connected }: { connected: boolean }) {
     setMessage("");
     setError("");
     try {
-      const response = await fetch("/api/garmin/sync", { method: "POST" });
+      const response = await fetch(`/api/${source}/sync`, { method: "POST" });
       const result = await response.json() as SyncResponse;
       if (!response.ok) {
-        setError(result.error ?? "Garmin data could not be synced.");
+        setError(result.error ?? "Your data could not be synced.");
         return;
       }
 
@@ -35,10 +40,12 @@ export function GarminSyncButton({ connected }: { connected: boolean }) {
       const activities = result.activitiesProcessed ?? 0;
       if (result.warnings?.length) {
         setMessage(`Partial sync: ${metrics} daily records and ${activities} activities imported. Some Garmin data sources were unavailable.`);
+      } else if (result.onlyOtherApps) {
+        setMessage("Google Health has readings, but none from Garmin Connect. Check on your phone that Garmin Connect shares with it.");
       } else if (metrics === 0 && activities === 0) {
-        setMessage("Garmin returned no recent records. No values were filled in.");
+        setMessage(`${SOURCE_NAME[source!]} returned no recent records. No values were filled in.`);
       } else {
-        setMessage(`Sync complete: ${metrics} daily records and ${activities} activities imported.`);
+        setMessage(`Sync complete: ${metrics} daily records and ${activities} activities imported.${result.complete === false ? " Older days follow with the next sync." : ""}`);
       }
       router.refresh();
     } catch {
@@ -48,10 +55,10 @@ export function GarminSyncButton({ connected }: { connected: boolean }) {
     }
   }
 
-  if (!connected) {
+  if (!source) {
     return (
       <a href="/dashboard/settings" className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-primary px-3 text-xs font-medium text-on-primary transition-colors hover:bg-primary/90">
-        Connect Garmin
+        Connect your data
       </a>
     );
   }

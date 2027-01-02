@@ -105,8 +105,8 @@ export function SignInMethods({
       </dl>
       {error && <p role="alert" className="mt-3 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
       <p className="mt-3 text-sm leading-6 text-muted">
-        {googleAvailable && "Google only confirms who you are. It gives no access to your mail or files, and your health data is not sent to it. "}
-        Signing in is separate from your Garmin key, which only lets {APP_NAME} read your Garmin data.
+        {googleAvailable && "Here Google only confirms who you are. It gives no access to your mail or files, and your health data is not sent to it. "}
+        Signing in is separate from connecting your readings, which has its own permission.
       </p>
     </section>
   );

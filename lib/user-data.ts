@@ -52,10 +52,11 @@ export async function exportUserData(database: PrismaClient, userId: string, now
       garminConnection: {
         select: { connectedAt: true, lastSyncAt: true, lastAttemptAt: true, lastSyncError: true, apiKeyExpiresAt: true },
       },
+      googleHealthConnection: { select: { connectedAt: true, lastSyncAt: true, lastAttemptAt: true, lastSyncError: true } },
     },
   });
   if (!user) return null;
-  const { garminConnection, ...account } = user;
+  const { garminConnection, googleHealthConnection, ...account } = user;
   const where = { userId };
   const lists: Array<[string, AsyncGenerator<{ id: string }>, (row: never) => unknown]> = [
     ["dailyMetrics", pages((after) => database.dailyMetric.findMany({ where, orderBy: { date: "asc" }, ...page(after) })), withDay],
@@ -70,7 +71,7 @@ export async function exportUserData(database: PrismaClient, userId: string, now
   ];
 
   return (async function* () {
-    yield `{\n"exportedAt": ${JSON.stringify(now)},\n"account": ${JSON.stringify(account)},\n"garminConnection": ${JSON.stringify(garminConnection)}`;
+    yield `{\n"exportedAt": ${JSON.stringify(now)},\n"account": ${JSON.stringify(account)},\n"garminConnection": ${JSON.stringify(garminConnection)},\n"googleHealthConnection": ${JSON.stringify(googleHealthConnection)}`;
     for (const [name, rows, format] of lists) {
       yield `,\n"${name}": [`;
       let separator = "\n";
@@ -85,7 +86,7 @@ export async function exportUserData(database: PrismaClient, userId: string, now
 }
 
 /**
- * Deletes everything imported from Garmin or derived from it, and the connection, so the next sync cannot bring it back.
+ * Deletes everything imported from Garmin or Google Health or derived from it, and the connection, so the next sync cannot bring it back.
  * Assistant conversations go too, because the answers quote readings.
  * Experiments stay, like the profile: the person wrote them, and each can be deleted on its own page.
  * The connection goes first: a running import then either finishes before the rest is deleted or fails.
@@ -94,6 +95,7 @@ export async function deleteImportedData(database: PrismaClient, userId: string)
   const where = { userId };
   await database.$transaction(async (transaction) => {
     await transaction.garminConnection.deleteMany({ where });
+    await transaction.googleHealthConnection.deleteMany({ where });
     await transaction.garminRecord.deleteMany({ where });
     await transaction.activity.deleteMany({ where });
     await transaction.dailyMetric.deleteMany({ where });
@@ -104,7 +106,10 @@ export async function deleteImportedData(database: PrismaClient, userId: string)
   }, LONG_TRANSACTION);
 }
 
-/** Deletes the account; the database removes everything that belongs to it. */
+/** Deletes the account; the database removes everything that belongs to it. Its invitation goes too. */
 export async function deleteAccount(database: PrismaClient, userId: string) {
-  await database.user.delete({ where: { id: userId }, select: { id: true } });
+  await database.$transaction(async (transaction) => {
+    const { email } = await transaction.user.delete({ where: { id: userId }, select: { email: true } });
+    await transaction.invitation.deleteMany({ where: { email } });
+  });
 }

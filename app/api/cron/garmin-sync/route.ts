@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { runScheduledSync } from "@/lib/garmin/runner";
+import { runScheduledHealthSync } from "@/lib/google-health/sync";
 import { getPrisma } from "@/lib/prisma";
 import { runScheduledRetention } from "@/lib/retention";
 
@@ -20,8 +21,11 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "The database is not configured." }, { status: 503 });
   }
 
-  // Runs first and for every account, connected to Garmin or not.
+  const started = Date.now();
+  // Runs first and for every account, connected or not.
   const retention = await runScheduledRetention(getPrisma());
-  const summary = await runScheduledSync(getPrisma());
-  return NextResponse.json({ ...summary, retention }, { status: summary.failed || retention.failed ? 500 : 200 });
+  // Google Health goes first because its time is capped; a long Garmin history import may use what is left.
+  const googleHealth = await runScheduledHealthSync(getPrisma());
+  const summary = await runScheduledSync(getPrisma(), { budgetMs: 200_000 - (Date.now() - started) });
+  return NextResponse.json({ ...summary, googleHealth, retention }, { status: summary.failed || googleHealth.failed || retention.failed ? 500 : 200 });
 }

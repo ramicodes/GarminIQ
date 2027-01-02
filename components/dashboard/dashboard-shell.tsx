@@ -5,7 +5,7 @@ import { signOut } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AppLink, useIsDemo } from "@/components/dashboard/app-link";
-import { GarminSyncButton } from "@/components/dashboard/garmin-sync-button";
+import { SOURCE_NAME, SyncButton, type DataSource } from "@/components/dashboard/sync-button";
 import { Backdrop } from "@/components/visual/backdrop";
 import { Mark } from "@/components/visual/mark";
 import { ThemeToggle } from "@/components/visual/theme-toggle";
@@ -28,14 +28,15 @@ const PHONE_PAGES = 4;
 export function DashboardShell({
   children,
   userName,
-  garminConnected,
-  garminNotice,
+  source,
+  notice,
   assistant,
 }: {
   children: React.ReactNode;
   userName: string;
-  garminConnected: boolean;
-  garminNotice: string | null;
+  /** Where this account's readings come from; null until something is connected. */
+  source: DataSource | null;
+  notice: string | null;
   /** Whether this account may use the assistant. */
   assistant: boolean;
 }) {
@@ -52,7 +53,7 @@ export function DashboardShell({
       <div className="px-3 pb-2 pt-1">
         <div className="truncate text-sm font-semibold">{userName}</div>
         <div className="mt-1 flex items-center gap-1.5 text-xs text-muted">
-          <Watch size={13} aria-hidden="true" /> {demo ? "Made-up data" : garminConnected ? "Garmin connected" : "Garmin not connected"}
+          <Watch size={13} aria-hidden="true" /> {demo ? "Made-up data" : source ? `${SOURCE_NAME[source]} connected` : "Nothing connected"}
         </div>
       </div>
       <MenuLink href="/dashboard/settings" icon={<Settings2 size={17} />}>{demo ? "Use your own data" : "Settings"}</MenuLink>
@@ -93,7 +94,7 @@ export function DashboardShell({
               <AppLink href={DEMO_SETUP_PATH} className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-primary px-4 text-sm font-medium text-on-primary transition-colors hover:bg-primary/90">
                 Use your own data
               </AppLink>
-            ) : <GarminSyncButton connected={garminConnected} />}
+            ) : <SyncButton source={source} />}
             <ThemeToggle />
             <Menu
               label="Account"
@@ -112,10 +113,10 @@ export function DashboardShell({
           You&apos;re in the demo. Alex isn&apos;t a real person, and every reading is made up.
         </p>
       )}
-      {garminNotice && (
+      {notice && (
         <div role="status" className="mx-auto mt-3 max-w-[1320px] px-3 sm:px-5">
           <p className="rounded-card bg-warning-soft px-5 py-3 text-sm text-warning">
-            {garminNotice} <AppLink href="/dashboard/settings" className="font-semibold underline">Open Settings</AppLink>
+            {notice} <AppLink href="/dashboard/settings" className="font-semibold underline">Open Settings</AppLink>
           </p>
         </div>
       )}

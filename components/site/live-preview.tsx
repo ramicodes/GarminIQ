@@ -12,6 +12,7 @@ const range = (center: number, low: number, high: number) => ({ center, low, hig
 
 /** Invented numbers. Nothing here comes from a real person. */
 const SAMPLE: Readiness = {
+  kind: "readiness",
   status: "scored",
   score: 88,
   parts: [

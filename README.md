@@ -34,7 +34,8 @@ To try the seeded sample profile, set `DEMO_USER_PASSWORD` to a unique password 
 Optional. Create an OAuth client of type "Web application" in Google Cloud with the redirect address `<NEXTAUTH_URL>/api/auth/callback/google`, and set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Without both, no Google button is shown. Cadurel asks only for name and email.
 
 - **Existing accounts:** the owner adds Google in **Settings > How you sign in**, after giving their password. The password keeps working.
-- **Matching** (`lib/google-sign-in.ts`): an account is found by Google's permanent ID, never by email. A Google account nobody has added creates an account only while public registration is open.
+- **Matching** (`lib/google-sign-in.ts`): an account is found by Google's permanent ID, never by email. A Google account nobody has added creates an account only while public registration is open or when its confirmed email is invited.
+- **Invitations** (`lib/invitations.ts`): while sign-ups are closed, the owner can invite up to 100 people by email in **Settings > Invite people**. They join with **Continue with Google**; Cadurel sends no email. The owner is the account made in owner setup, or the first account. Deleting an account also deletes its invitation.
 - **Accounts without a password:** deleting data needs a Google sign-in from the last 10 minutes. A browser that is already signed in to Google can pass this check, so it is weaker than a password.
 
 ## Garmin Personal API connection
@@ -50,6 +51,17 @@ Create a key on the Personal API Key page in Garmin Connect account settings. Ga
 - **Warnings:** the dashboard shows a notice when a sync fails, the key is within seven days of expiring, or nothing has synced for two days.
 
 To check the requests against your own account without a database, run `GARMIN_API_KEY=... npm run garmin:check`. It prints field names, counts and dates without sleep or HRV, never readings or credentials.
+
+## Google Health connection
+
+Optional, for people without a Garmin key. Garmin Connect shares readings with Health Connect on the phone, the Google Health app uploads them, and Cadurel reads them once a day. It was checked with one person's Garmin data on Android; iPhone is untested.
+
+- **Setup:** create a Google Cloud project apart from the sign-in one, turn on the Google Health API, and add an OAuth client of type "Web application" with the redirect address `<NEXTAUTH_URL>/api/google-health/callback`. Set `GOOGLE_HEALTH_CLIENT_ID` and `GOOGLE_HEALTH_CLIENT_SECRET`. Without both, nothing is shown.
+- **Google's limits:** while the project is in testing, only listed test users can connect and [their access ends after 7 days](https://support.google.com/cloud/answer/15549945). Once published without Google's review, people see a warning and 100 can connect in total.
+- **What arrives** (`lib/google-health/records.ts`): sleep, resting heart rate, steps and workouts that Garmin Connect recorded. Readings of the phone and other apps are left out, because they would count the same steps again. HRV, sleep score, stress and Body Battery do not arrive.
+- **Sync** (`lib/google-health/sync.ts`): the daily job and **Sync data** read the last seven days, or back to the newest day that had readings, then work through the past year. **Import the past year again** helps when the phone uploaded older days later.
+- **One source per account:** an account uses Garmin or Google Health, never both, because every workout would be stored twice. To change, delete the imported data first.
+- **Access:** read-only. The refresh token is stored encrypted with `GARMIN_TOKEN_ENCRYPTION_KEY`. Disconnecting or deleting data also withdraws the access at Google.
 
 ## Demo
 
@@ -106,6 +118,7 @@ Everything is compared with the person's own history. Nothing here is a clinical
 
 - **Baseline** (`lib/baseline.ts`): the mean and spread of the 60 days before the day being judged, for HRV (on a log scale), resting heart rate, sleep score and time asleep. It needs 21 readings. Impossible readings are ignored and outliers more than 3.5 robust spreads from the median are left out. The usual range is 1.5 spreads either side.
 - **Readiness** (`lib/readiness.ts`): starts at 70, a typical day, and adds or subtracts points for each signal's distance from its baseline: 7 points per spread for HRV, 5 each for sleep score and resting heart rate, and 3 for time asleep. One signal counts for at most 3 spreads below or 1.5 above usual. Body Battery is not used because Garmin sends its latest value, which depends on the time of the sync.
+- **Recovery trend** (`lib/readiness.ts`): replaces readiness when the past 60 days hold no HRV and no sleep score, as with Google Health. It starts at 70 too, with 10 points per spread each for resting heart rate and time asleep, and the same limits.
 - **Alerts** (`lib/alerts.ts`): checked after each sync and after a history import. One type covers a 7-day median outside the usual range on the unfavourable side; the other a night when at least two of HRV, resting heart rate and sleep are 2.5 spreads off. Alerts can be acknowledged and are resolved when the change passes.
 - **Guide comparisons** (`lib/guide.ts`): a 7-day average, from at least 4 readings, counts as higher or lower only when it is further from the usual level than ordinary variation explains: about 1.05 spreads with 7 readings and 1.2 with 4. The aim is that about 1 ordinary week in 20 is flagged for one signal. That depends on how alike neighbouring days are, which was measured on one person's data (`WEEK_SIMILARITY`), so it is approximate. The trend compares the last two 28-day averages in the same way. Today's steps and stress are left out because the day isn't over, and Body Battery is never compared.
 - **Weekly summary** (`lib/weekly.ts`): uses the same comparison. The headline needs two of HRV, resting heart rate and sleep to agree. Training counts as clearly more or less from 30% above or below the average of the 8 weeks before.
@@ -126,7 +139,7 @@ The weights and limits are design choices tested on simulated data, not validate
 - Provision encrypted backups and point-in-time recovery with an explicit retention policy, restrict database and Vercel project access, and verify restore procedures. Health records are user-scoped in queries; the database provider remains responsible for storage encryption and backup security.
 - Set `CRON_SECRET` to at least 16 random letters and numbers for daily sync. Vercel applies changes to it on the next deployment.
 
-Required production variables: `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `GARMIN_TOKEN_ENCRYPTION_KEY`. `OWNER_BOOTSTRAP_TOKEN` is temporarily required for initial private owner setup; remove it afterward. `ALLOW_PUBLIC_REGISTRATION` is an explicit opt-in; `CRON_SECRET` is required for daily sync. Google sign-in needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The assistant needs `ASSISTANT_ALLOWED_EMAILS` and a provider key. Do not set local demo credentials in production.
+Required production variables: `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `GARMIN_TOKEN_ENCRYPTION_KEY`. `OWNER_BOOTSTRAP_TOKEN` is temporarily required for initial private owner setup; remove it afterward. `ALLOW_PUBLIC_REGISTRATION` is an explicit opt-in; `CRON_SECRET` is required for daily sync. Google sign-in needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Google Health needs `GOOGLE_HEALTH_CLIENT_ID` and `GOOGLE_HEALTH_CLIENT_SECRET`. The assistant needs `ASSISTANT_ALLOWED_EMAILS` and a provider key. Do not set local demo credentials in production.
 
 Apply the additive auth-security migration before deploying code that uses it. Its PostgreSQL counter uses `INSERT ... ON CONFLICT DO UPDATE`; PostgreSQL documents this as an atomic insert-or-update outcome under concurrency ([PostgreSQL](https://www.postgresql.org/docs/16/sql-insert.html)). Vercel's request-header documentation confirms that it overwrites `X-Forwarded-For` to prevent client IP spoofing ([Vercel](https://vercel.com/docs/headers/request-headers)); Node runtime and framework selection are pinned in the project configuration ([Vercel runtime versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions), [vercel.json](https://vercel.com/docs/project-configuration/vercel-json)).
 

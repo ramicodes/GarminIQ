@@ -30,7 +30,7 @@ export function DataControls({ retentionDays, signUpsOpen, confirmation }: { ret
       <div className="mt-6 border-t border-line pt-5">
         <h3 className="text-sm font-semibold">Download your data</h3>
         <p className="mt-1 text-sm leading-6 text-muted">
-          One JSON file with your profile, daily health data, activities, alerts, experiments and Garmin&apos;s original records. It leaves out your password and Garmin key. The file is not encrypted, so keep it somewhere safe.
+          One JSON file with your profile, daily health data, activities, alerts, experiments and any original Garmin records. It leaves out your password and the keys to Garmin or Google Health. The file is not encrypted, so keep it somewhere safe.
         </p>
         <a
           href="/api/data/export"
@@ -42,13 +42,13 @@ export function DataControls({ retentionDays, signUpsOpen, confirmation }: { ret
       <div id="delete" className="mt-6 scroll-mt-24 border-t border-line pt-5">
         <h3 className="text-sm font-semibold">Delete your data</h3>
         <p className="mt-1 text-sm leading-6 text-muted">
-          Deletion is immediate and cannot be undone, so download your data first if you may want it. Garmin&apos;s own copy is not affected. Copies in database backups remain until those backups expire.
+          Deletion is immediate and cannot be undone, so download your data first if you may want it. The copies at Garmin and Google are not affected. Copies in database backups remain until those backups expire.
         </p>
         <Deletion
           scope="imported"
           confirmation={confirmation}
           title="Delete imported data"
-          details={`Deletes all health data, activities, alerts and Garmin records, and disconnects Garmin so the data does not come back. Your ${APP_NAME} account, profile and experiments stay, but experiments can no longer show an answer.`}
+          details={`Deletes all health data, activities, alerts and Garmin records, and disconnects Garmin or Google Health so the data does not come back. Your ${APP_NAME} account, profile and experiments stay, but experiments can no longer show an answer.`}
         />
         <Deletion
           scope="account"

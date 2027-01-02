@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { assistantFor } from "@/lib/assistant-model";
 import { authOptions } from "@/lib/auth";
-import { connectionNotice } from "@/lib/garmin/status";
+import { connectionNotice, healthNotice } from "@/lib/garmin/status";
 import { getPrisma } from "@/lib/prisma";
 
 export default async function AuthenticatedDashboardLayout({
@@ -21,11 +21,12 @@ export default async function AuthenticatedDashboardLayout({
       garminConnection: {
         select: { apiKeyEncrypted: true, apiKeyExpiresAt: true, lastSyncAt: true, lastSyncError: true, connectedAt: true },
       },
+      googleHealthConnection: { select: { lastSyncAt: true, lastSyncError: true, connectedAt: true } },
     },
   });
   if (!user) redirect("/sign-in");
 
-  const garminNotice = connectionNotice(
+  const notice = user.googleHealthConnection ? healthNotice(user.googleHealthConnection, user.timeZone) : connectionNotice(
     user.garminConnection && {
       hasApiKey: Boolean(user.garminConnection.apiKeyEncrypted),
       apiKeyExpiresAt: user.garminConnection.apiKeyExpiresAt,
@@ -39,8 +40,8 @@ export default async function AuthenticatedDashboardLayout({
   return (
     <DashboardShell
       userName={user.name?.trim() || user.email}
-      garminConnected={Boolean(user.garminConnection)}
-      garminNotice={garminNotice}
+      source={user.googleHealthConnection ? "google-health" : user.garminConnection ? "garmin" : null}
+      notice={notice}
       assistant={Boolean(assistantFor(user.email))}
     >
       {children}

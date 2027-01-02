@@ -73,7 +73,7 @@ export function GarminConnectionForm({
   }
 
   return (
-    <section className="panel p-5 sm:p-8">
+    <section className="mt-5 panel p-5 sm:p-8">
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-control bg-primary-soft text-primary"><Watch size={19} /></span>
         <div>

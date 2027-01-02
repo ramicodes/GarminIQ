@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
+import { isInvited } from "@/lib/invitations";
 
 export const GOOGLE = "google";
 
@@ -62,8 +63,10 @@ export async function resolveGoogleSignIn(
     }
   }
 
-  if (!registrationOpen) return { ok: false, reason: "closed" };
-  if (!email || email.length > 254 || !profile.emailVerified) return { ok: false, reason: "unverified" };
+  const usable = email !== null && email.length <= 254 && profile.emailVerified;
+  // An invitation counts only for an email Google has confirmed.
+  if (!registrationOpen && !(usable && await isInvited(database, email))) return { ok: false, reason: "closed" };
+  if (!usable) return { ok: false, reason: "unverified" };
   try {
     const user = await database.user.create({
       data: { email, name: profile.name?.trim().slice(0, 80) || null, signInIdentities: { create: identity } },

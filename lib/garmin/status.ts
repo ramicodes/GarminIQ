@@ -24,11 +24,21 @@ export function connectionNotice(connection: ConnectionHealth | null, timeZone: 
   if (expiresIn !== null && connection.apiKeyExpiresAt && expiresIn <= KEY_WARNING_DAYS * DAY_MS) {
     return `Your Garmin API key expires on ${formatDateKey(localDateKey(connection.apiKeyExpiresAt, timeZone))}. Replace it before then to keep syncing.`;
   }
-  const lastActivity = connection.lastSyncAt ?? connection.connectedAt;
-  if (now.getTime() - lastActivity.getTime() > STALE_AFTER_MS) {
-    return connection.lastSyncAt
-      ? `Garmin last synced on ${formatDateKey(localDateKey(connection.lastSyncAt, timeZone))}. Daily sync may not be running.`
-      : "Garmin is connected but has not synced yet.";
-  }
-  return null;
+  return staleNotice("Garmin", connection, timeZone, now);
+}
+
+type SyncTimes = Pick<ConnectionHealth, "lastSyncAt" | "connectedAt">;
+
+function staleNotice(source: string, { lastSyncAt, connectedAt }: SyncTimes, timeZone: string, now: Date): string | null {
+  if (now.getTime() - (lastSyncAt ?? connectedAt).getTime() <= STALE_AFTER_MS) return null;
+  return lastSyncAt
+    ? `${source} last synced on ${formatDateKey(localDateKey(lastSyncAt, timeZone))}. Daily sync may not be running.`
+    : `${source} is connected but has not synced yet.`;
+}
+
+/** The same for an account that uses Google Health. */
+export function healthNotice(connection: SyncTimes & { lastSyncError: string | null }, timeZone: string, now = new Date()): string | null {
+  return connection.lastSyncError
+    ? `The last Google Health sync failed: ${connection.lastSyncError}`
+    : staleNotice("Google Health", connection, timeZone, now);
 }

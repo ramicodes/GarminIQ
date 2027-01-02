@@ -15,12 +15,23 @@ export const TYPICAL_SCORE = 70;
 const MAX_BELOW = 3;
 const MAX_ABOVE = 1.5;
 /** Points per spread. These add up to 20, which keeps the score between 10 and 100. */
-const WEIGHTS: Array<{ key: SignalKey; points: number; required: boolean }> = [
-  { key: "hrvMs", points: 7, required: true },
-  { key: "sleepScore", points: 5, required: true },
-  { key: "restingHeartRateBpm", points: 5, required: false },
-  { key: "sleepDurationMin", points: 3, required: false },
-];
+type Weights = Array<{ key: SignalKey; points: number; required: boolean }>;
+const WEIGHTS: Record<ScoreKind, Weights> = {
+  readiness: [
+    { key: "hrvMs", points: 7, required: true },
+    { key: "sleepScore", points: 5, required: true },
+    { key: "restingHeartRateBpm", points: 5, required: false },
+    { key: "sleepDurationMin", points: 3, required: false },
+  ],
+  recovery: [
+    { key: "restingHeartRateBpm", points: 10, required: true },
+    { key: "sleepDurationMin", points: 10, required: true },
+  ],
+};
+
+/** Google Health passes on no HRV and no sleep score, so people who use it get a plainer score under its own name. */
+export type ScoreKind = "readiness" | "recovery";
+export const SCORE_NAME: Record<ScoreKind, string> = { readiness: "Morning readiness", recovery: "Recovery trend" };
 
 export interface ReadinessPart {
   key: SignalKey;
@@ -30,16 +41,24 @@ export interface ReadinessPart {
   points: number | null;
 }
 
-export type Readiness =
-  | { status: "scored"; score: number; parts: ReadinessPart[] }
-  | { status: "missing"; missing: SignalKey[]; parts: ReadinessPart[] }
-  | { status: "learning"; readings: number; needed: number; parts: ReadinessPart[] };
+export type Readiness = { kind: ScoreKind; parts: ReadinessPart[] } & (
+  | { status: "scored"; score: number }
+  | { status: "missing"; missing: SignalKey[] }
+  | { status: "learning"; readings: number; needed: number }
+);
+
+/** Recovery only when the last 60 days hold no HRV or sleep score, but do hold the other readings. */
+export function scoreKind(days: readonly DayRecord[]): ScoreKind {
+  const has = (...keys: SignalKey[]) => keys.some((key) => countReadings(days, days.length, key) > 0);
+  return !has("hrvMs", "sleepScore") && has("restingHeartRateBpm", "sleepDurationMin") ? "recovery" : "readiness";
+}
 
 /** Scores the last day in the list against the days before it. */
-export function computeReadiness(days: readonly DayRecord[]): Readiness {
+export function computeReadiness(days: readonly DayRecord[], kind: ScoreKind = scoreKind(days)): Readiness {
+  const weights = WEIGHTS[kind];
   const index = days.length - 1;
   const today = days[index];
-  const parts = WEIGHTS.map(({ key, points }): ReadinessPart => {
+  const parts = weights.map(({ key, points }): ReadinessPart => {
     const value = today ? plausibleReading(today, key) : null;
     const baseline = baselineBefore(days, index, key);
     if (value === null || !baseline) return { key, value, baseline, points: null };
@@ -48,14 +67,14 @@ export function computeReadiness(days: readonly DayRecord[]): Readiness {
     return { key, value, baseline, points: Math.round(deviation * points) || 0 };
   });
 
-  const required = WEIGHTS.filter((weight) => weight.required).map((weight) => weight.key);
+  const required = weights.filter((weight) => weight.required).map((weight) => weight.key);
   if (required.some((key) => !parts.find((part) => part.key === key)?.baseline)) {
     const readings = Math.min(...required.map((key) => countReadings(days, index, key)));
-    return { status: "learning", readings, needed: MIN_BASELINE_READINGS, parts };
+    return { kind, status: "learning", readings, needed: MIN_BASELINE_READINGS, parts };
   }
   const missing = required.filter((key) => parts.find((part) => part.key === key)?.value === null);
-  if (missing.length) return { status: "missing", missing, parts };
+  if (missing.length) return { kind, status: "missing", missing, parts };
 
   const total = parts.reduce((sum, part) => sum + (part.points ?? 0), TYPICAL_SCORE);
-  return { status: "scored", score: Math.max(0, Math.min(100, total)), parts };
+  return { kind, status: "scored", score: Math.max(0, Math.min(100, total)), parts };
 }

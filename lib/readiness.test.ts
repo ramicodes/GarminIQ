@@ -52,3 +52,19 @@ test("learns before scoring", () => {
   assert.deepEqual(early.status === "learning" && [early.readings, early.needed], [12, 21]);
   assert.equal(computeReadiness([]).status, "learning");
 });
+
+test("without any HRV or sleep score, a recovery trend is built from the other two readings", () => {
+  const days = ordinaryDays(75).map((day) => ({ ...day, hrvMs: null, sleepScore: null }));
+  const usual = scoreOf(days);
+  assert.equal(usual.kind, "recovery");
+  assert.deepEqual(usual.parts.map(({ key }) => key), ["restingHeartRateBpm", "sleepDurationMin"]);
+  assert.equal(scoreOf(withToday(days, { restingHeartRateBpm: 110, sleepDurationMin: 60 })).score, 10);
+  const missing = computeReadiness(withToday(days, { sleepDurationMin: null }));
+  assert.deepEqual(missing.status === "missing" && missing.missing, ["sleepDurationMin"]);
+});
+
+test("one HRV reading in 60 days keeps the readiness score", () => {
+  const days = ordinaryDays(75).map((day, index) => ({ ...day, hrvMs: index === 40 ? 55 : null, sleepScore: null }));
+  assert.equal(computeReadiness(days).kind, "readiness");
+  assert.equal(computeReadiness([]).kind, "readiness");
+});

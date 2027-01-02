@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Mood } from "@/components/visual/backdrop";
 import { SIGNAL_TEXT } from "@/components/visual/range-bar";
-import { formatReading } from "@/lib/baseline";
+import { formatReading, SIGNALS } from "@/lib/baseline";
 import { formatDateKey } from "@/lib/dates";
 
 export interface WeekDay {
@@ -11,21 +11,24 @@ export interface WeekDay {
   steps: number | null;
   sleepDurationMin: number | null;
   hrvMs: number | null;
+  restingHeartRateBpm: number | null;
   trainingMinutes: number | null;
 }
 
 const minutes = (value: number) => (value < 60 ? `${Math.round(value)} min` : formatReading(value, "sleepDurationMin"));
 
-export function WeekTiles({ week, averages }: {
+export function WeekTiles({ week, averages, heart }: {
   week: WeekDay[];
-  averages: { steps: number | null; sleepDurationMin: number | null; hrvMs: number | null; trainingMinutes: number | null };
+  /** The heart reading to show; HRV is missing for people who use Google Health. */
+  heart: "hrvMs" | "restingHeartRateBpm";
+  averages: { steps: number | null; sleepDurationMin: number | null; hrvMs: number | null; restingHeartRateBpm: number | null; trainingMinutes: number | null };
 }) {
   const steps = (value: number) => Math.round(value).toLocaleString("en");
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
       <Tile title="Steps" unit="a day" color="move" values={week.map((day) => [day.date, day.steps])} headline={averages.steps} format={steps} unfinished />
       <Tile title="Sleep" unit="a night" color="sleep" values={week.map((day) => [day.date, day.sleepDurationMin])} headline={averages.sleepDurationMin} format={(value) => formatReading(value, "sleepDurationMin")} />
-      <Tile title="HRV" unit="on average" color="heart" values={week.map((day) => [day.date, day.hrvMs])} headline={averages.hrvMs} format={(value) => formatReading(value, "hrvMs")} dots />
+      <Tile title={SIGNALS[heart].label} unit="on average" color="heart" values={week.map((day) => [day.date, day[heart]])} headline={averages[heart]} format={(value) => formatReading(value, heart)} dots />
       <Tile title="Training" unit="in total" color="move" values={week.map((day) => [day.date, day.trainingMinutes])} headline={averages.trainingMinutes} format={minutes} />
     </div>
   );
@@ -38,7 +41,7 @@ function Tile({ title, unit, color, values, headline, format, dots = false, unfi
   values: Array<[string, number | null]>;
   headline: number | null;
   format: (value: number) => string;
-  /** HRV has no meaningful zero, so it is drawn as dots rather than bars. */
+  /** Heart readings have no meaningful zero, so they are drawn as dots rather than bars. */
   dots?: boolean;
   /** Today's total is still growing. */
   unfinished?: boolean;
