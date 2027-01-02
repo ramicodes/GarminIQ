@@ -16,6 +16,8 @@ export interface HealthDay {
   steps?: number;
 }
 
+interface StepRecord { date: string; start: number; end: number; count: number }
+
 type Json = Record<string, unknown>;
 const object = (value: unknown): Json => (value && typeof value === "object" && !Array.isArray(value) ? value as Json : {});
 const text = (value: unknown) => (typeof value === "string" ? value : "");
@@ -68,6 +70,8 @@ export class HealthReadings {
   /** Readings seen from any app, to tell "nothing there" from "nothing from Garmin". */
   seen = 0;
 
+  private readonly steps: StepRecord[] = [];
+
   private garmin(points: unknown[]) {
     this.seen += points.length;
     return points.map(object).filter(fromGarmin);
@@ -105,11 +109,12 @@ export class HealthReadings {
   addSteps = (points: unknown[]) => {
     for (const point of this.garmin(points)) {
       const steps = object(point.steps);
-      const date = civilDay(object(object(steps.interval).civilStartTime).date);
+      const interval = object(steps.interval);
+      const date = civilDay(object(interval.civilStartTime).date);
+      const [start, end] = [instant(interval.startTime), instant(interval.endTime)];
       const count = number(steps.count);
-      if (!date || count === null || count < 0) continue;
-      const day = this.day(date);
-      day.steps = (day.steps ?? 0) + Math.round(count);
+      if (!date || !start || !end || end < start || count === null || count < 0) continue;
+      this.steps.push({ date, start: start.getTime(), end: end.getTime(), count });
     }
   };
 
@@ -134,17 +139,48 @@ export class HealthReadings {
       });
     }
   };
+
+  /**
+   * Call once every page is in. Two phones, or a day total beside its minutes, can report the same time twice.
+   * Steps are added up from records that don't overlap, the finest first, and a workout is kept once.
+   */
+  finish() {
+    let covered = -Infinity;
+    for (const { date, start, end, count } of this.steps.sort((a, b) => a.end - b.end || b.start - a.start)) {
+      if (start < covered) continue;
+      // A record without length would otherwise let its own copy through.
+      covered = Math.max(end, start + 1);
+      const day = this.day(date);
+      day.steps = (day.steps ?? 0) + Math.round(count);
+    }
+    this.steps.length = 0;
+
+    const kept: HealthActivity[] = [];
+    const longestFirst = [...this.activities].sort(([a, x], [b, y]) => y.durationSeconds - x.durationSeconds || (a < b ? -1 : 1));
+    for (const [id, activity] of longestFirst) {
+      if (kept.some((other) => sameTime(other, activity))) this.activities.delete(id);
+      else kept.push(activity);
+    }
+  }
+}
+
+type Timed = Pick<HealthActivity, "startedAt" | "durationSeconds">;
+/** Nobody does two workouts at once, so sharing more than half of the shorter one means it is the same one. */
+function sameTime(a: Timed, b: Timed) {
+  const [startA, startB] = [a.startedAt.getTime(), b.startedAt.getTime()];
+  const shared = Math.min(startA + a.durationSeconds * 1000, startB + b.durationSeconds * 1000) - Math.max(startA, startB);
+  return shared > Math.min(a.durationSeconds, b.durationSeconds) * 500;
 }
 
 /** The same session can come back under a new id after an edit; the copy no longer listed is the old one. */
 export function replacedActivities(
-  stored: ReadonlyArray<{ id: string; garminActivityId: string; startedAt: Date }>,
+  stored: ReadonlyArray<{ id: string; garminActivityId: string; startedAt: Date; durationSeconds: number }>,
   current: readonly HealthActivity[],
 ) {
   const listed = new Set(current.map(({ garminActivityId }) => garminActivityId));
   return stored
-    .filter(({ garminActivityId, startedAt }) => !listed.has(garminActivityId)
-      && current.some((activity) => Math.abs(activity.startedAt.getTime() - startedAt.getTime()) < 120_000))
+    .filter((copy) => !listed.has(copy.garminActivityId) && current.some((activity) =>
+      Math.abs(activity.startedAt.getTime() - copy.startedAt.getTime()) < 120_000 || sameTime(activity, copy)))
     .map(({ id }) => id);
 }
 

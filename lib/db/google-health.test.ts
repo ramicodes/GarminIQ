@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import test, { after, beforeEach } from "node:test";
 import { addDays, dateFromKey, dateToKey } from "../dates";
 import { resolveGoogleSignIn } from "../google-sign-in";
-import { runScheduledHealthSync, saveHealthConnection, sourceConflict, syncGoogleHealth, usesGoogleHealth, withdrawalOf } from "../google-health/sync";
+import { connectHealth, lockSources, runScheduledHealthSync, saveHealthConnection, sourceConflict, syncGoogleHealth, usesGoogleHealth, withdrawalOf } from "../google-health/sync";
 import { isOwner, listInvitations } from "../invitations";
 import { getPrisma } from "../prisma";
 import { deleteAccount, deleteImportedData, exportUserData } from "../user-data";
@@ -53,7 +53,7 @@ class FakeGoogle {
       const civil = { year, month, day: date };
       if (type === "sleep") points.push({ dataSource, sleep: { interval: { endTime: `${day}T02:00:00Z`, endUtcOffset: "14400s" }, summary: { minutesAsleep: "420" } } });
       if (type === "daily-resting-heart-rate") points.push({ dataSource, dailyRestingHeartRate: { date: civil, beatsPerMinute: "50" } });
-      if (type === "steps") for (let part = 0; part < 2; part += 1) points.push({ dataSource, steps: { count: "2000", interval: { civilStartTime: { date: civil } } } });
+      if (type === "steps") for (let part = 0; part < 2; part += 1) points.push({ dataSource, steps: { count: "2000", interval: { startTime: `${day}T0${5 + part}:00:00Z`, endTime: `${day}T0${6 + part}:00:00Z`, civilStartTime: { date: civil } } } });
       if (type === "exercise" && date % 3 === 0) points.push({ name: `x/${this.runId}-${day}`, dataSource, exercise: { exerciseType: "RUNNING", interval: { startTime: `${day}T03:00:00Z`, endTime: `${day}T03:40:00Z` } } });
     }
     const size = Math.min(Number(url.searchParams.get("pageSize")), 25);
@@ -201,6 +201,19 @@ test("an account uses one source", async () => {
   await database.activity.create({ data: { userId: other, garminActivityId: "123", activityType: "Running", startedAt: now, durationSeconds: 60 } });
   assert.equal(await sourceConflict(database, other), "garmin-data");
   assert.equal(await usesGoogleHealth(database, other), false);
+});
+
+test("connecting both sources at the same moment leaves one", async () => {
+  await database.googleHealthConnection.deleteMany({ where: { userId } });
+  let health: Promise<boolean> | undefined;
+  await database.$transaction(async (transaction) => {
+    await lockSources(transaction, userId);
+    health = connectHealth(database, userId, "refresh", today);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await transaction.garminConnection.create({ data: { userId, accessTokenEncrypted: "x" } });
+  });
+  assert.equal(await health, false);
+  assert.equal(await database.googleHealthConnection.count({ where: { userId } }), 0);
 });
 
 test("the download names the connection without its key", async () => {

@@ -39,7 +39,22 @@ export interface HealthSyncResult {
   onlyOtherApps: boolean;
 }
 
-export function saveHealthConnection(database: PrismaClient, userId: string, refreshToken: string, today: string) {
+/** Connecting one source waits for the other, so that two requests at once cannot leave an account with both. */
+export async function lockSources(transaction: Prisma.TransactionClient, userId: string) {
+  await transaction.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+}
+
+/** False when the account already uses Garmin. */
+export function connectHealth(database: PrismaClient, userId: string, refreshToken: string, today: string) {
+  return database.$transaction(async (transaction) => {
+    await lockSources(transaction, userId);
+    if (await sourceConflict(transaction, userId)) return false;
+    await saveHealthConnection(transaction, userId, refreshToken, today);
+    return true;
+  });
+}
+
+export function saveHealthConnection(database: Prisma.TransactionClient, userId: string, refreshToken: string, today: string) {
   const credentials = { refreshTokenEncrypted: encryptGarminToken(refreshToken), connectedAt: new Date(), lastSyncError: null };
   return database.googleHealthConnection.upsert({
     where: { userId },
@@ -50,7 +65,7 @@ export function saveHealthConnection(database: PrismaClient, userId: string, ref
 }
 
 /** Why an account can't use Google Health, or null when it can. Both sources would store every workout twice. */
-export async function sourceConflict(database: PrismaClient, userId: string): Promise<"garmin" | "garmin-data" | null> {
+export async function sourceConflict(database: Prisma.TransactionClient, userId: string): Promise<"garmin" | "garmin-data" | null> {
   if (await database.garminConnection.findUnique({ where: { userId }, select: { id: true } })) return "garmin";
   const own = await database.activity.findFirst({
     where: { userId, NOT: { garminActivityId: { startsWith: GOOGLE_HEALTH_ACTIVITY } } },
@@ -60,7 +75,7 @@ export async function sourceConflict(database: PrismaClient, userId: string): Pr
 }
 
 /** The same question from the other side, before a Garmin key is added. */
-export async function usesGoogleHealth(database: PrismaClient, userId: string) {
+export async function usesGoogleHealth(database: Prisma.TransactionClient, userId: string) {
   const [connection, activity] = await Promise.all([
     database.googleHealthConnection.findUnique({ where: { userId }, select: { id: true } }),
     database.activity.findFirst({ where: { userId, garminActivityId: { startsWith: GOOGLE_HEALTH_ACTIVITY } }, select: { id: true } }),
@@ -110,6 +125,7 @@ async function importWindow(database: PrismaClient, session: Session, start: str
     readPoints("exercise", range, accessToken, fetcher, readings.addExercise),
     readPoints("steps", range, accessToken, fetcher, readings.addSteps),
   ]);
+  readings.finish();
   const activities = [...readings.activities.values()];
   // Days are the person's own, which can be up to 14 hours from UTC.
   const stored = await database.activity.findMany({
@@ -118,7 +134,7 @@ async function importWindow(database: PrismaClient, session: Session, start: str
       garminActivityId: { startsWith: GOOGLE_HEALTH_ACTIVITY },
       startedAt: { gte: dateFromKey(addDays(start, -1)), lt: dateFromKey(addDays(end, 2)) },
     },
-    select: { id: true, garminActivityId: true, startedAt: true },
+    select: { id: true, garminActivityId: true, startedAt: true, durationSeconds: true },
   });
   const writes: Prisma.PrismaPromise<unknown>[] = [...readings.days].map(([day, values]) => {
     const date = dateFromKey(day);

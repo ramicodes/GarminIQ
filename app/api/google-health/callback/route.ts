@@ -4,7 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { localDateKey } from "@/lib/dates";
 import { checkLinked, exchangeCode, GOOGLE_HEALTH_SCOPES, googleHealthCredentials, GoogleHealthError, redirectAddress, revokeAccess } from "@/lib/google-health/api";
 import { takeHealthLink } from "@/lib/google-health/link";
-import { saveHealthConnection, sourceConflict } from "@/lib/google-health/sync";
+import { connectHealth } from "@/lib/google-health/sync";
 import { getPrisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -36,12 +36,11 @@ async function connect(request: Request): Promise<"connected" | "cancelled" | "f
     throw error;
   }
   const database = getPrisma();
-  if (!access.refreshToken || await sourceConflict(database, userId)) {
+  const { timeZone } = await database.user.findUniqueOrThrow({ where: { id: userId }, select: { timeZone: true } });
+  if (!access.refreshToken || !(await connectHealth(database, userId, access.refreshToken, localDateKey(new Date(), timeZone)))) {
     await withdraw();
     return "failed";
   }
-  const { timeZone } = await database.user.findUniqueOrThrow({ where: { id: userId }, select: { timeZone: true } });
-  await saveHealthConnection(database, userId, access.refreshToken, localDateKey(new Date(), timeZone));
   return "connected";
 }
 
